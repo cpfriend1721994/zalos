@@ -191,9 +191,9 @@ void ZaloClient::onGroupCallIncoming(const QString& convId, const QString& callI
         postIncomingGroupCall(convId, callId, rawCallerId, now);
         return;
     }
-    const quint64 gen = m_accountLoadGen;
+    const quint64 gen = m_logoutGen;
     m_apiClient->session()->fetchNoisedIds({rawCallerId}, {}, [this, convId, callId, now, rawCallerId, gen](bool ok, const QJsonValue& data, const QString&, int) {
-        if (gen != m_accountLoadGen) return;
+        if (gen != m_logoutGen) return;
         QString uid;
         if (ok) {
             const QJsonValue fids = data.toObject().value(QStringLiteral("fids"));

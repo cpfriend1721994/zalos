@@ -662,6 +662,9 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
     const auto copyColumns = [&](const QString& table, const QString& columns, int* added = nullptr) {
         return copyRows(table, columns, columns, added);
     };
+    const auto copyOptional = [&](const QString& table, const QString& columns) {
+        return !snapshotHasTable(m_db, table) || copyColumns(table, columns);
+    };
 
     const QString profileColumns = QStringLiteral("id, name, avatar, is_group, member_count, is_friend, ");
     if (!copyColumns(QStringLiteral("conversations"),
@@ -669,10 +672,8 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
                                     "sender_prefix, last_ts, is_group, is_muted, member_count"), &res.conversationsAdded)
         || !copyRows(QStringLiteral("profiles"), profileColumns + QStringLiteral("is_oa"),
                      profileColumns + (hasIsOa ? QStringLiteral("is_oa") : QStringLiteral("0")))
-        || !copyColumns(QStringLiteral("read_points"), QStringLiteral("conv_id, msg_id")))
-        return res;
-    if (snapshotHasTable(m_db, QStringLiteral("message_tombstones"))
-        && !copyColumns(QStringLiteral("message_tombstones"), QStringLiteral("conv_id, msg_id, kind, actor, text, ts")))
+        || !copyOptional(QStringLiteral("read_points"), QStringLiteral("conv_id, msg_id"))
+        || !copyOptional(QStringLiteral("message_tombstones"), QStringLiteral("conv_id, msg_id, kind, actor, text, ts")))
         return res;
     if (!mergeByRowid(run, QStringLiteral("messages"), [&](const QString& range) {
             const int limit = run.rows();
@@ -681,12 +682,10 @@ ZaloOfflineStore::MergeResult ZaloOfflineStore::mergeFromSnapshot(const QString&
             return true;
         }))
         return res;
-    if (!copyColumns(QStringLiteral("reactions"), QStringLiteral("msg_id, uid, icon, ts"))
-        || !copyColumns(QStringLiteral("reaction_events"), QStringLiteral("msg_id, uid, icon, event_id, ts"))
-        || !copyColumns(QStringLiteral("unread_reactions"), QStringLiteral("conv_id, msg_id, event_id, uid, icon, ts")))
-        return res;
-    if (snapshotHasTable(m_db, QStringLiteral("friend_book"))
-        && !copyColumns(QStringLiteral("friend_book"), QStringLiteral("owner, uid, quiet_ts")))
+    if (!copyOptional(QStringLiteral("reactions"), QStringLiteral("msg_id, uid, icon, ts"))
+        || !copyOptional(QStringLiteral("reaction_events"), QStringLiteral("msg_id, uid, icon, event_id, ts"))
+        || !copyOptional(QStringLiteral("unread_reactions"), QStringLiteral("conv_id, msg_id, event_id, uid, icon, ts"))
+        || !copyOptional(QStringLiteral("friend_book"), QStringLiteral("owner, uid, quiet_ts")))
         return res;
     res.ok = true;
     return res;

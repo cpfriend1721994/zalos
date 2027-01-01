@@ -74,8 +74,9 @@ QJsonObject toWire(const QJsonObject& input) {
         if (numeric) {
             switch (code) {
             case 2: case 32: return QStringLiteral("chat.photo");
-            case 3: case 5: case 31: return QStringLiteral("chat.voice");
+            case 3: case 31: return QStringLiteral("chat.voice");
             case 4: case 36: return QStringLiteral("chat.sticker");
+            case 5: case 37: return QStringLiteral("chat.doodle");
             case 6: case 38: return QStringLiteral("chat.contact");
             case 7: return QStringLiteral("chat.gif");
             case 17: return QStringLiteral("chat.location.new");

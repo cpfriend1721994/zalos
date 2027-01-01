@@ -188,7 +188,6 @@ Rectangle {
                 objectName: "headerOpenDocsButton"
                 visible: ZaloClient.currentConversationId !== ""
                          && ZaloClient.currentConversationId === ZaloClient.myCloudId
-                         && !bar.headerOverflow
                 iconName: "my_docs"
                 iconColor: bar.docsOpen ? Theme.zaloBlue : ThemeManager.textColor
                 highlighted: bar.docsOpen

@@ -23,6 +23,18 @@ private slots:
         QVERIFY(!PcBackup::takeLoginKey(plain, "7"));
         QCOMPARE(plain, QByteArray(plain.size(), '\0'));
     }
+    void readsNumericTypesWithoutAName() {
+        auto typeOf = [](int code) {
+            return PcBackup::toWire({{"msgId", "1"}, {"fromUid", "42"}, {"toUid", "7"}, {"msgType", code}, {"message", QJsonObject{}}})
+                .value("msgType").toString();
+        };
+        for (const int code : {3, 31}) QCOMPARE(typeOf(code), QStringLiteral("chat.voice"));
+        for (const int code : {5, 37}) QCOMPARE(typeOf(code), QStringLiteral("chat.doodle"));
+        const QJsonObject wire{{"msgId", "1"}, {"msgType", "chat.doodle"}, {"uidFrom", "42"}, {"idTo", "7"}, {"content", QJsonObject{}}};
+        QJsonObject pc = PcBackup::toPc(wire, "7", false);
+        pc.remove("originMsgType");
+        QCOMPARE(PcBackup::toWire(pc).value("msgType").toString(), QStringLiteral("chat.doodle"));
+    }
     void stripsLocalMediaFromRawRecord() {
         const QJsonObject pc{{"msgId", "1"}, {"fromUid", "7"}, {"toUid", "42"}, {"originMsgType", "chat.video.msg"},
             {"localPath", "/tmp/private.mp4"}, {"message", QJsonObject{

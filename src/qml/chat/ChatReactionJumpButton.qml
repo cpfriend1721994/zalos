@@ -15,7 +15,7 @@ ZSurface {
     radius: Theme.dp(19)
     visible: opacity > 0
     opacity: shown ? 1.0 : 0.0
-    scale: shown ? (mouse.pressed ? 0.92 : (mouse.containsMouse ? 1.06 : 1.0)) : 0.6
+    scale: shown ? (mouse.pressed ? 0.92 : 1.0) : 0.6
     Behavior on opacity { NumberAnimation { duration: 160 * Theme.motion } }
     Behavior on scale { NumberAnimation { duration: 160 * Theme.motion; easing.type: Easing.OutBack } }
 

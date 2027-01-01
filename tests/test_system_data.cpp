@@ -534,7 +534,7 @@ private slots:
         QVERIFY(client.isThreadReadOnly("g-ro"));
         QCOMPARE(client.composerLockReason(), QString::fromUtf8("Bạn đã bị xóa khỏi nhóm"));
         QVERIFY(client.composerLockDeletable());
-        QVERIFY(noticeIn("g-ro", QString::fromUtf8("Bạn đã được xóa khỏi nhóm")));
+        QVERIFY(noticeIn("g-ro", QString::fromUtf8("Bạn đã bị xóa khỏi nhóm")));
 
         client.handleGroupControlForTesting("disperse", QJsonObject{{"groupId", "g-dis"}, {"sourceId", "u-ro-owner"}});
         QVERIFY(client.isThreadReadOnly("g-dis"));

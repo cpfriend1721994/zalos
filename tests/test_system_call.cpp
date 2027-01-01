@@ -788,6 +788,26 @@ private slots:
         QCOMPARE(QSet<QString>(texts.cbegin(), texts.cend()).size(), 8);
     }
 
+    void testIncomingGroupCallRowSurvivesAReconnect() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request& r) {
+            return r.target.contains(QLatin1String("/api/znoise")) ? QByteArray() : TestSupport::jsonEnvelope(1);
+        });
+        ZaloClient client;
+        client.setMyUidForTesting(QStringLiteral("u-row-me"));
+        client.applyGroupInfoForTesting(QJsonObject{{"g-row", QJsonObject{{"name", "Fixture Group"}, {"totalMember", 3}}}});
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-row-me")));
+        client.setLoggedInForTesting(true);
+        client.selectConversation(QStringLiteral("g-row"), QStringLiteral("Fixture Group"), QString());
+        auto hasRow = [&client] { return client.messageModel()->rowOfMessage(QStringLiteral("gcall-in-77")) >= 0; };
+
+        emit client.calls()->groupCallIncoming(QStringLiteral("g-row"), QStringLiteral("77"), QStringLiteral("noised-caller"));
+        QTRY_COMPARE(api.held(), 1);
+        client.resyncAfterReconnectForTesting();
+        QVERIFY(!hasRow());
+        api.answerHeld(TestSupport::jsonEnvelope(1));
+        QTRY_VERIFY(hasRow());
+    }
+
     void testCallSignalsBecomeTheRightRequests() {
         const QString key = QString::fromLatin1(QByteArray(32, 'B').toBase64());
         QStringList got;
@@ -2211,10 +2231,10 @@ private slots:
             {{"groupFull", {}, 0, 0, {}}, "Cuộc gọi đã đủ người", "The call is full"},
             {{"incomingGroupInvite", an, 0, 0, {}}, "An mời bạn vào cuộc gọi nhóm", "An invited you to a group call"},
             {{"incomingGroupInvite", {}, 0, 0, {}}, "Ai đó mời bạn vào cuộc gọi nhóm", "Someone invited you to a group call"},
-            {{"incomingGroupUnsupported", an, 0, 0, {}}, "An đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",
-             "An is calling the group. Group calls aren't supported on Linux yet."},
-            {{"incomingGroupUnsupported", {}, 0, 0, {}}, "Ai đó đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.",
-             "Someone is calling the group. Group calls aren't supported on Linux yet."},
+            {{"incomingGroupUnsupported", an, 0, 0, {}}, "An đang gọi nhóm. Zalos không vào được cuộc gọi này, hãy nghe trên điện thoại.",
+             "An is calling the group. Zalos can't join this call, so please answer on your phone."},
+            {{"incomingGroupUnsupported", {}, 0, 0, {}}, "Ai đó đang gọi nhóm. Zalos không vào được cuộc gọi này, hãy nghe trên điện thoại.",
+             "Someone is calling the group. Zalos can't join this call, so please answer on your phone."},
             {{"groupParticipants", {}, 3, 0, {an, QString()}}, "3 người: Bạn, An, Thành viên", "3 people: You, An, Participant"},
             {{"groupParticipants", {}, 0, 0, {}}, "0 người: Bạn, ", "0 people: You, "},
             {{"", an, 3, 65, {an}}, "", ""},

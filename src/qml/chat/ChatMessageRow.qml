@@ -127,9 +127,9 @@ MessageRowItem {
             opacity: 0
             SequentialAnimation {
                 running: msgRow.flashing
-                NumberAnimation { target: flashRect; property: "opacity"; to: 0.75; duration: 180; easing.type: Easing.OutQuad }
-                PauseAnimation { duration: 180 }
-                NumberAnimation { target: flashRect; property: "opacity"; to: 0; duration: 420; easing.type: Easing.InQuad }
+                NumberAnimation { target: flashRect; property: "opacity"; to: 0.75; duration: 180 * Theme.motion; easing.type: Easing.OutQuad }
+                PauseAnimation { duration: 780 - 600 * Theme.motion }
+                NumberAnimation { target: flashRect; property: "opacity"; to: 0; duration: 420 * Theme.motion; easing.type: Easing.InQuad }
             }
         }
     }

@@ -597,7 +597,7 @@ private slots:
         tray.setUnreadCount(0);
     }
 
-    void testMergeLegacySnapshotWithoutSeenUidsOrExpireOn() {
+    void testMergeLegacySnapshotWithoutNewerColumnsAndTables() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
         const QString legacyPath = tmp.filePath("legacy.db");
@@ -615,11 +615,6 @@ private slots:
             QVERIFY(q.exec(QStringLiteral("CREATE TABLE read_points (conv_id TEXT PRIMARY KEY, msg_id TEXT NOT NULL);")));
             QVERIFY(q.exec(QStringLiteral("CREATE TABLE reactions (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
                            "ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, uid));")));
-            QVERIFY(q.exec(QStringLiteral("CREATE TABLE reaction_events (msg_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, "
-                           "event_id TEXT NOT NULL, ts INTEGER DEFAULT 0, PRIMARY KEY (msg_id, event_id));")));
-            QVERIFY(q.exec(QStringLiteral("CREATE TABLE unread_reactions (conv_id TEXT NOT NULL, msg_id TEXT NOT NULL, "
-                           "event_id TEXT NOT NULL, uid TEXT NOT NULL, icon TEXT NOT NULL, ts INTEGER DEFAULT 0, "
-                           "PRIMARY KEY (conv_id, msg_id, event_id));")));
             QVERIFY(q.exec(QStringLiteral("CREATE TABLE messages (id TEXT PRIMARY KEY, conv_id TEXT, sender_name TEXT, text TEXT, "
                            "time_str TEXT, is_mine INTEGER, is_e2ee INTEGER, reaction TEXT, message_type TEXT, "
                            "media_url TEXT, ts INTEGER, sender_id TEXT DEFAULT '', sender_avatar TEXT DEFAULT '', "

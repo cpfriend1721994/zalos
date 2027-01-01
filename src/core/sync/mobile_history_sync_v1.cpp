@@ -185,6 +185,7 @@ void MobileHistorySync::download() {
                 md5Hasher->addData(tail);
             }
         }
+        if (!m_writeFailed && !file->flush()) m_writeFailed = true;
         file->close();
         const int http = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         log(QStringLiteral("download attempt=%1 http=%2 err=%3 bytes=%4")

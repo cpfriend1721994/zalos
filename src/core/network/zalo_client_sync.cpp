@@ -387,7 +387,7 @@ void ZaloClient::markThreadReadOnly(const QString& id, const QString& reason, qi
     addSystemNotice(id, true, disbanded ? L("Trưởng nhóm đã giải tán nhóm", "The owner disbanded the group")
                               : reason == QLatin1String("left")
                                   ? L("Bạn đã rời nhóm", "You left the group")
-                                  : L("Bạn đã được xóa khỏi nhóm", "You were removed from the group"), ts);
+                                  : L("Bạn đã bị xóa khỏi nhóm", "You were removed from the group"), ts);
     if (id == m_currentConvId) emit composerStateChanged();
 }
 

@@ -406,7 +406,7 @@ void CallBridge::rememberPendingGroupEnd() {
 
 void CallBridge::clearPendingGroupEnd() {
     if (!AppSettings::value(QStringLiteral("call/pendingGroupEnd")).toString().isEmpty())
-    AppSettings::removeKey(QStringLiteral("call/pendingGroupEnd"));
+        AppSettings::removeKey(QStringLiteral("call/pendingGroupEnd"));
 }
 
 void CallBridge::recoverPendingGroupEnd() {
@@ -416,6 +416,7 @@ void CallBridge::recoverPendingGroupEnd() {
     m_session->apiGet("voice_call", QStringLiteral("/api/voicecall/group/endcall"), params,
         [](bool ok, const QJsonValue&, const QString& err, int code) {
             if (ok) AppSettings::removeKey(QStringLiteral("call/pendingGroupEnd"));
+            else qWarning() << "CallBridge pending group end failed:" << code << err;
         });
 }
 

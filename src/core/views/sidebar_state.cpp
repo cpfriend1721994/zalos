@@ -79,7 +79,7 @@ QString SidebarState::emptyTitle() const {
 QString SidebarState::emptyHint() const {
     if (!m_client || m_client->isSyncing()) return {};
     if (m_client->conversationModel()->searchQuery().isEmpty())
-        return L("Bấm biểu tượng thêm bạn ở trên để bắt đầu trò chuyện", "Use the add-friend button above to start chatting");
+        return L("Bấm nút dấu cộng ở trên để bắt đầu trò chuyện", "Use the plus button above to start chatting");
     return m_lookupEligible ? QString()
                             : L("Nhập số điện thoại hoặc @username để tìm người mới trên Zalo.",
                                 "Enter a phone number or @username to find new people on Zalo.");

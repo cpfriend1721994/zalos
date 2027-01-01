@@ -242,7 +242,7 @@ void EngineCore::groupNotSupported(const QString& title, const QString& avatar) 
 }
 
 void EngineCore::incomingGroupNotice(const QJsonObject& d) {
-    log(QStringLiteral("incoming group call %1 (not supported)").arg(str(d.value("id"))));
+    log(QStringLiteral("incoming group call %1 (cannot be answered here)").arg(str(d.value("id"))));
     if (m_call) return;
     auto notice = std::make_shared<int>(0);
     m_groupNotice = notice;

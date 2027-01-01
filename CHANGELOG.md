@@ -36,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Actions Stay With Their Group:** if another chat opened while Zalos was asking you to confirm disbanding or leaving a group, or removing or blocking a member, the action could go to the chat that had just opened. It now always applies to the group you started from.
 - **Formatting Buttons Show What Is On:** the bold, italic, underline and strikethrough buttons above the message box now light up when the selected text already has that style.
 - **Group Calls Without a Name:** the call screen now shows "Group call" when Zalos is in English, and a group call that can't start is no longer shown as a one-to-one call.
+- **Incoming Group Calls Stay in the Chat:** the "Incoming group call" line could go missing when the connection dropped and came back at that moment. And when Zalos can't join a group call, it now asks you to answer on your phone instead of saying group calls aren't supported on Linux.
+- **Old Backups Can Be Restored:** a Zalos backup (`.zbak`) made by a version that didn't save reactions yet was refused. It can now be restored. Drawings in a Zalo PC backup are no longer read as voice messages when the backup gives their type only as a number.
+- **My Documents in Narrow Windows:** the button that opens the documents view in the "My Documents" chat no longer disappears when the window is narrow.
+- **Right Words for Empty Contact Lists:** empty lists of official accounts, strangers and deleted accounts no longer say that you have no friends yet.
 
 ## [1.8.3] - 2026-12-31
 

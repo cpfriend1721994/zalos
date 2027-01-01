@@ -3,6 +3,7 @@
 #include "base/epoch_time.h"
 #include "base/json_view.h"
 #include "base/url_policy.h"
+#include "platform/language.h"
 #include "zalo_session.h"
 
 #include <QJsonArray>
@@ -167,7 +168,7 @@ void SharedMedia::fetch(const QString& convId) {
                 } else if (rawType == QLatin1String("file")) {
                     if (srcUrl.isEmpty() && title.isEmpty()) continue;
                     row.kind = SharedKind::File;
-                    row.title = title.isEmpty() ? QStringLiteral("Tệp đính kèm") : title;
+                    row.title = title.isEmpty() ? Platform::L("Tệp đính kèm", "Attachment") : title;
                     row.fileSize = fileSize;
                 } else if (rawType == QLatin1String("link")) {
                     if (srcUrl.isEmpty()) continue;

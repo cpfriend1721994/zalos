@@ -47,7 +47,7 @@ const QHash<QString, QString>& templates() {
         {QStringLiteral("memberNotJoined"), QStringLiteral("{inviter} không tham gia cuộc gọi")},
         {QStringLiteral("incomingGroupInvite"), QStringLiteral("{inviter} mời bạn vào cuộc gọi nhóm")},
         {QStringLiteral("incomingGroupUnsupported"),
-         QStringLiteral("{inviter} đang gọi nhóm. Gọi nhóm chưa được hỗ trợ trên Linux.")},
+         QStringLiteral("{inviter} đang gọi nhóm. Zalos không vào được cuộc gọi này, hãy nghe trên điện thoại.")},
         {QStringLiteral("audioMicSpeakerFailed"), QStringLiteral("Không mở được micro và loa. Hãy kiểm tra thiết bị âm thanh trong cài đặt hệ thống.")},
         {QStringLiteral("audioMicFailed"),
          QStringLiteral("Không mở được micro, người kia không nghe thấy bạn. Hãy kiểm tra micro trong cài đặt hệ thống.")},
