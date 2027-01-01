@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.8.4] - 2027-01-01
+
+### Changed
+
+- **Sent GIFs Are Cleaned Up:** GIFs you send from the GIF search were kept on your computer forever. They now follow the same size and age limits as temporary videos, and Settings → "Bộ nhớ tạm" counts and clears them under "Video và GIF tạm".
+
+### Optimized
+
+- **Lighter Video:** videos and video calls now reuse the memory of earlier pictures instead of asking for new memory for every one, and give it back when the video or call ends.
+- **Smoother Scrolling and Pointing:** a group's picture in a list no longer loads, drops and loads its members' pictures again, people lists measure their text less often while you scroll, and moving over the emoji panel redraws only the highlight.
+- **Switching Between Light and Dark Once:** changing the theme refreshed the whole window two or three times. It now happens once.
+- **Less Waiting in Profiles, Selections and Calls:** opening a profile again shows the large picture right away without asking Zalo for it, selecting messages no longer reads each of them from disk, and a call no longer checks every camera on each change.
+- **Simpler Code Inside:** more of the chat info panel, contacts, the emoji panel, profiles, polls and menus now runs as native code, several lists create only the part you are looking at, and code that was no longer used is gone.
+
+### Fixed
+
+- **Chats Can Be Removed From a Label:** unticking a chat in "Hội thoại trong thẻ" and saving said the label was updated, but the chat stayed in it. It is now removed.
+- **Group Actions Stay With Their Group:** if another chat opened while Zalos was asking you to confirm disbanding or leaving a group, or removing or blocking a member, the action could go to the chat that had just opened. It now always applies to the group you started from.
+- **Formatting Buttons Show What Is On:** the bold, italic, underline and strikethrough buttons above the message box now light up when the selected text already has that style.
+- **Group Calls Without a Name:** the call screen now shows "Group call" when Zalos is in English, and a group call that can't start is no longer shown as a one-to-one call.
+
 ## [1.8.3] - 2026-12-31
 
 ### Added
