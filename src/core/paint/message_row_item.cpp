@@ -195,8 +195,8 @@ MessageRowItem::Look MessageRowItem::look() const {
         else if (next.cancelShown) next.footer.statusText += QLatin1Char(' ') + L("Hủy", "Cancel");
     }
     if (theme) {
-        next.footer.statusColor = failed ? theme->badgeColor()
-                                  : m_data.status == QLatin1String("seen") ? theme->accentColor() : theme->secondaryTextColor();
+        next.footer.statusColor = failed ? theme->dangerTextColor()
+                                  : m_data.status == QLatin1String("seen") ? theme->uiLinkColor() : theme->secondaryTextColor();
     }
     next.footerHosted = (lastInGroup() || m_data.showStatus) && (next.footer.seenCount > 0 || next.resendShown || next.cancelShown);
     return next;
@@ -851,7 +851,7 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (!m_look.senderLabel.isEmpty()) {
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_look.senderLabel, smallFont(), m_parts.sender.width()),
-                            m_parts.sender.topLeft(), m_zone == Zone::Sender ? theme->accentColor() : theme->secondaryTextColor());
+                            m_parts.sender.topLeft(), m_zone == Zone::Sender ? theme->uiLinkColor() : theme->secondaryTextColor());
     }
     const bool jumbo = m_data.jumboEmojiSize > 0;
     const bool clear = jumbo || bareBody();
@@ -898,7 +898,7 @@ void MessageRowItem::paintContent(QSGNode* parent, qreal dpr) const {
 void MessageRowItem::paintReplyHint(QSGNode* parent, qreal dpr) const {
     const int side = ScenePaint::dp(kReplyIcon);
     const QRectF icon(ScenePaint::dp(12), (height() - ScenePaint::dp(kRowGap) - side) / 2.0, side, side);
-    ScenePaint::addIcon(parent, window(), QStringLiteral("reply"), ThemeManager::s_instance->accentColor(), icon, dpr);
+    ScenePaint::addIcon(parent, window(), QStringLiteral("reply"), ThemeManager::s_instance->uiLinkColor(), icon, dpr);
 }
 
 void MessageRowItem::paintSelectionOverlay(QSGNode* parent, qreal dpr) const {

@@ -270,8 +270,8 @@ Rectangle {
                 anchors.right: typeFilterButton.left
                 anchors.rightMargin: Theme.dp4
                 color: labelFilterButton.hovered || labelFilterButton.menuShown ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                iconColor: view.labelFiltered ? (view.labelHasColor ? view.labelColor : Theme.zaloBlue)
-                                              : (labelFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor)
+                iconColor: view.labelFiltered ? (view.labelHasColor ? view.labelColor : Theme.linkColor)
+                                              : (labelFilterButton.hovered ? Theme.linkColor : ThemeManager.secondaryTextColor)
                 tooltip: view.labelTip
 
                 ZIcon {
@@ -297,7 +297,7 @@ Rectangle {
                 color: typeFilterButton.menuShown ? ThemeManager.selectedColor
                      : (view.typeFiltered ? Theme.zaloBlueLight
                      : (typeFilterButton.hovered ? ThemeManager.hoverColor : ThemeManager.hoverClearColor))
-                iconColor: view.typeFiltered || typeFilterButton.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                iconColor: view.typeFiltered || typeFilterButton.hovered ? Theme.linkColor : ThemeManager.secondaryTextColor
                 tooltip: view.typeTip
             }
         }

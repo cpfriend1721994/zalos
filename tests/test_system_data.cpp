@@ -4407,7 +4407,7 @@ private slots:
             theme.setThemeMode(ThemeManager::ZaloLight);
             QCOMPARE(theme.uiAccentColor(), QColor("#0068FF"));
             QCOMPARE(theme.activenessColor(), QColor("#0068FF"));
-            QCOMPARE(theme.uiLinkColor(), QColor("#0068FF"));
+            QCOMPARE(theme.uiLinkColor(), QColor("#005AE0"));
             QCOMPARE(theme.cardBackgroundColor(), QColor("#FFFFFF"));
             QCOMPARE(theme.reactionSurfaceColor(), QColor("#FFFFFF"));
             QCOMPARE(theme.inactiveSubtleColor(), QColor("#7D8690"));

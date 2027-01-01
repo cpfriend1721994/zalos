@@ -8,7 +8,6 @@ ZSurface {
     id: scheduledStrip
     implicitHeight: schedCol.implicitHeight + 12
     component ActionLink: ZLinkText {
-        color: Theme.zaloBlue
         font.underline: false
     }
     ColumnLayout {
@@ -28,7 +27,7 @@ ZSurface {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: 8
-                ZIcon { name: "reminder"; size: 14; color: schedView.sendState === "failed" ? Theme.badgeRed : Theme.zaloBlue }
+                ZIcon { name: "reminder"; size: 14; color: schedView.sendState === "failed" ? Theme.dangerText : Theme.linkColor }
                 ZText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight

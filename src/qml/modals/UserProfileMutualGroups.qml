@@ -47,7 +47,7 @@ ColumnLayout {
                   : I18n.t("Xem thêm (+%1)", "Show all (+%1)").arg(mutualGroupsBox.totalCount - mutualGroupsBox.collapsedRows)
             font.weight: Font.DemiBold
             font.pixelSize: Theme.fontCaption
-            color: Theme.zaloBlue
+            color: Theme.linkColor
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor

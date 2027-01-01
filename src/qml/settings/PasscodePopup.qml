@@ -68,7 +68,7 @@ ZDialog {
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
         color: newField.length > 0 && confirmField.length > 0 && confirmField.text !== newField.text
-               ? Theme.badgeRed : ThemeManager.secondaryTextColor
+               ? Theme.dangerText : ThemeManager.secondaryTextColor
     }
 
     ZTextField {
@@ -107,7 +107,7 @@ ZDialog {
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
         font.pixelSize: Theme.fontCaption
-        color: Theme.badgeRed
+        color: Theme.dangerText
     }
 
     RowLayout {

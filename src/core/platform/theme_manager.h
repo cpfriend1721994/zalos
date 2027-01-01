@@ -99,6 +99,8 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QColor uiAccentColor READ uiAccentColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor activenessColor READ activenessColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor uiLinkColor READ uiLinkColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor dangerTextColor READ dangerTextColor NOTIFY themeColorsChanged FINAL)
+    Q_PROPERTY(QColor successTextColor READ successTextColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor reactionSurfaceColor READ reactionSurfaceColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor inactiveSubtleColor READ inactiveSubtleColor NOTIFY themeColorsChanged FINAL)
     Q_PROPERTY(QColor inactiveDisabledColor READ inactiveDisabledColor NOTIFY themeColorsChanged FINAL)
@@ -303,6 +305,8 @@ public:
     QColor uiAccentColor() const;
     QColor activenessColor() const;
     QColor uiLinkColor() const;
+    QColor dangerTextColor() const;
+    QColor successTextColor() const;
     QColor reactionSurfaceColor() const;
     QColor inactiveSubtleColor() const;
     QColor inactiveDisabledColor() const;
@@ -428,7 +432,7 @@ private:
         Accent, Surface, ChatBackground, CardBackground, InputFill,
         Text, SecondaryText, Placeholder, AccentTonalText, RailBackground,
         RailForeground, ChatBubbleTheir, SelectionText, ButtonText, SecondaryButtonText,
-        TonalButtonText, DisabledButtonText,
+        TonalButtonText, DisabledButtonText, UiLink, DangerText, SuccessText,
         Count
     };
     struct ColorMemo {
@@ -448,12 +452,16 @@ private:
     QColor memoColor(ColorToken token, QColor (ThemeManager::*compute)() const) const;
     QColor computeAccentColor() const;
     QColor readableLinkColor(const QColor& base) const;
+    QColor readableAccentTint(int alpha, const QColor& background) const;
     QColor systemLinkColor() const;
     QColor computeSurfaceColor() const;
     QColor computeChatBackgroundColor() const;
     QColor computeCardBackgroundColor() const;
     QColor computeInputFillColor() const;
     QColor computeTextColor() const;
+    QColor computeUiLinkColor() const;
+    QColor computeDangerTextColor() const;
+    QColor computeSuccessTextColor() const;
     QColor computeSecondaryTextColor() const;
     QColor computePlaceholderColor() const;
     QColor computeAccentTonalTextColor() const;

@@ -41,7 +41,7 @@ QColor IconButtonItem::iconColor() const {
     if (m_iconColor.isValid()) return m_iconColor;
     if (m_overlayStyle) return Qt::white;
     if (!ThemeManager::s_instance) return m_iconColor;
-    return ThemeManager::s_instance->textColor();
+    return ThemeManager::s_instance->secondaryTextColor();
 }
 
 QColor IconButtonItem::hoverColor() const {

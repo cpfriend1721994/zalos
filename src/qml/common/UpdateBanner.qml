@@ -35,7 +35,7 @@ Rectangle {
                 Layout.topMargin: 2
                 name: notice.glyph
                 size: 16
-                color: notice.failed ? Theme.badgeRed : Theme.zaloBlueTonalText
+                color: notice.failed ? Theme.dangerText : Theme.zaloBlueTonalText
             }
 
             ColumnLayout {

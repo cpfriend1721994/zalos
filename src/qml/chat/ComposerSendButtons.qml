@@ -54,7 +54,7 @@ Item {
         pressedScale: 0.88
         iconName: "send"
         iconSize: 20
-        iconColor: sendButton.pressed ? Theme.zaloBlueHover : Theme.zaloBlue
+        iconColor: sendButton.pressed ? Theme.zaloBlueHover : Theme.linkColor
         tooltip: I18n.t("Gửi tin nhắn", "Send message")
         onClicked: buttons.sendRequested()
     }

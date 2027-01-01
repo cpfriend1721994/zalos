@@ -179,12 +179,12 @@ void MenuRowItem::paintFront(QSGNode* parent, qreal dpr) const {
                             .borderWidth = m_dotColor.alpha() == 0 ? 1.0 : 0.0}, dpr);
     }
     if (!parts.icon.isEmpty()) {
-        ScenePaint::addIcon(parent, window(), m_icon, m_danger ? theme->badgeColor() : theme->iconColor(), parts.icon, dpr);
+        ScenePaint::addIcon(parent, window(), m_icon, m_danger ? theme->dangerTextColor() : theme->iconColor(), parts.icon, dpr);
     }
     if (!m_label.isEmpty() && parts.label.width() > 0.0) {
         const QColor plain = m_entry.kind == MenuEntry::Kind::Caption ? muted : theme->textColor();
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_label, isAction() ? labelFont() : captionFont(), parts.label.width()),
-                            parts.label.topLeft(), m_danger ? theme->badgeColor() : plain);
+                            parts.label.topLeft(), m_danger ? theme->dangerTextColor() : plain);
     }
     if (!parts.shortcut.isEmpty()) {
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_shortcut, shortcutFont()), parts.shortcut.topLeft(), muted);

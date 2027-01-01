@@ -190,7 +190,7 @@ ColumnLayout {
         text: I18n.t("Tài khoản ngân hàng này đã tồn tại.", "This bank account already exists.")
         wrapMode: Text.Wrap
         font.pixelSize: Theme.fontCaption
-        color: Theme.badgeRed
+        color: Theme.dangerText
     }
 
     ZHint {

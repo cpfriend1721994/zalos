@@ -52,7 +52,7 @@ ZConfirmDialog {
             wrapMode: Text.Wrap
             text: I18n.t("Nhập ngày dd/MM/yyyy và giờ HH:mm trong tương lai.", "Enter a future date as dd/MM/yyyy and time as HH:mm.")
             font.pixelSize: Theme.fontCaption
-            color: Theme.badgeRed
+            color: Theme.dangerText
         }
         RowLayout {
             Layout.fillWidth: true

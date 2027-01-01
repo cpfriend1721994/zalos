@@ -101,7 +101,7 @@ Rectangle {
                     visible: !ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline
                     name: "dot"
                     size: 7
-                    color: Theme.onlineGreen
+                    color: Theme.successText
                 }
 
                 ZText {
@@ -110,7 +110,7 @@ Rectangle {
                     text: ZaloClient.currentConversationSubtitle
                     font.pixelSize: Theme.fontCaption
                     color: (!ZaloClient.currentConversationIsGroup && ZaloClient.currentConversationIsOnline)
-                           ? Theme.onlineGreen
+                           ? Theme.successText
                            : ThemeManager.secondaryTextColor
                     font.underline: ZaloClient.currentConversationIsGroup && memberCountMouse.containsMouse
                     MouseArea {
@@ -158,7 +158,7 @@ Rectangle {
             ZIconButton {
                 visible: !bar.headerSearchOverflow
                 iconName: "search"
-                iconColor: bar.searchOpen ? Theme.zaloBlue : ThemeManager.textColor
+                iconColor: bar.searchOpen ? Theme.linkColor : ThemeManager.secondaryTextColor
                 highlighted: bar.searchOpen
                 pressTint: false
                 tooltip: I18n.t("Tìm kiếm trong tin nhắn", "Search messages")
@@ -189,7 +189,7 @@ Rectangle {
                 visible: ZaloClient.currentConversationId !== ""
                          && ZaloClient.currentConversationId === ZaloClient.myCloudId
                 iconName: "my_docs"
-                iconColor: bar.docsOpen ? Theme.zaloBlue : ThemeManager.textColor
+                iconColor: bar.docsOpen ? Theme.linkColor : ThemeManager.secondaryTextColor
                 highlighted: bar.docsOpen
                 pressTint: false
                 tooltip: bar.docsOpen ? I18n.t("Mở hội thoại", "Open chat") : I18n.t("Mở Tài liệu của tôi", "Open My Documents")
@@ -199,7 +199,7 @@ Rectangle {
             ZIconButton {
                 visible: !bar.headerOverflow
                 iconName: "sidebar_panel"
-                iconColor: ZaloClient.ui.showConversationInfo ? Theme.zaloBlue : ThemeManager.textColor
+                iconColor: ZaloClient.ui.showConversationInfo ? Theme.linkColor : ThemeManager.secondaryTextColor
                 highlighted: ZaloClient.ui.showConversationInfo
                 pressTint: false
                 tooltip: I18n.t("Thông tin hội thoại", "Conversation info")

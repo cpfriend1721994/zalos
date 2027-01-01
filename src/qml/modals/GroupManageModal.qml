@@ -336,7 +336,7 @@ ZModal {
                     anchors.fill: parent
                     anchors.margins: Theme.dp8
                     spacing: Theme.dp8
-                    ZIcon { name: "group"; size: 16; color: Theme.zaloBlue }
+                    ZIcon { name: "group"; size: 16; color: Theme.linkColor }
                     ZHint {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap

@@ -203,7 +203,7 @@ ZModal {
         wrapMode: Text.Wrap
         text: root.problem
         font.pixelSize: Theme.fontCaption
-        color: Theme.badgeRed
+        color: Theme.dangerText
     }
 
     RowLayout {

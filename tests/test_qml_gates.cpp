@@ -93,6 +93,9 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression textSizeBinding(QStringLiteral(R"re(\b(?:font\.pixelSize|fontPx|\w+Px|\w*[pP]ixelSize|textSize|titleSize|fontSize):\s*([^;}]+))re"));
     const QRegularExpression textSizeSource(QStringLiteral(R"re(Theme\.font[A-Z]\w+|\b\w+\.(?:font\.pixelSize|textSize|titleSize|titlePixelSize|fontSize)\b)re"));
     const QRegularExpression textWeight(QStringLiteral(R"re(\bFont\.(?:Thin|ExtraLight|Light|Medium|Bold|ExtraBold|Black)\b|\bfont\.(?:bold|pointSize|pointSizeF|styleName|letterSpacing)\s*:)re"));
+    const QRegularExpression inkProperty(QStringLiteral(R"re(\b(?:textColor|iconColor|titleColor):[^;}]*\bTheme\.(?:zaloBlue|badgeRed|onlineGreen)\b)re"));
+    const QRegularExpression inkOpen(QStringLiteral(R"re(^(\s*)(?:[\w.]+:\s*)?(?:Text|ZText|ZTitle|ZLinkText|ZIcon)\s*\{)re"));
+    const QRegularExpression fillColor(QStringLiteral(R"re(\bcolor:[^;}]*\bTheme\.(?:zaloBlue|badgeRed|onlineGreen)\b)re"));
     const QSet<QString> miniatureFiles{QStringLiteral("settings/SettingsChatPreview.qml"), QStringLiteral("settings/SettingsChatTab.qml")};
     const QRegularExpression roundedOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?ZRoundedImage\s*\{\s*$)re"));
     const QRegularExpression editOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(TextEdit|TextInput|T\.TextField|T\.TextArea)\s*\{\s*$)re"));
@@ -274,6 +277,18 @@ void TestQmlGates::qmlStyle() {
                 const auto size = textSizeBinding.match(line);
                 if (size.hasMatch() && !textSizeSource.match(size.captured(1)).hasMatch())
                     errors << QStringLiteral("%1: R11 text size %2 is not a text role (use a Theme.font* token)").arg(where, size.captured(1).trimmed());
+            }
+            if (!name.startsWith(QStringLiteral("call/")) && !base.startsWith(QStringLiteral("ImageViewer"))) {
+                bool fillAsInk = inkProperty.match(line).hasMatch();
+                if (const auto ink = inkOpen.match(line); ink.hasMatch()) {
+                    const QStringList blk = blockFrom(lines, i);
+                    const bool dot = blk.join(QLatin1Char('\n')).contains(QStringLiteral("name: \"dot\""));
+                    const QString childIndent(ink.captured(1).size() + 4, QLatin1Char(' '));
+                    for (const QString& b : blk)
+                        fillAsInk |= !dot && fillColor.match(b).hasMatch() && (&b == &blk.first() || b.startsWith(childIndent + QStringLiteral("color:")));
+                }
+                if (fillAsInk)
+                    errors << QStringLiteral("%1: R28 fill color used for text or icon (use Theme.linkColor/dangerText/successText)").arg(where);
             }
             if (textWeight.match(line).hasMatch())
                 errors << QStringLiteral("%1: R27 text weight outside Normal/DemiBold, or a style set by hand").arg(where);

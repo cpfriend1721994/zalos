@@ -58,7 +58,7 @@ Rectangle {
                   ? "window_minimize"
                   : (modelData === "maximize" ? (root.maximized ? "window_restore" : "window_maximize") : "close")
         iconSize: modelData === "maximize" ? (root.maximized ? 12 : 14) : (modelData === "close" ? 16 : 14)
-        iconColor: modelData === "close" && captionBtn.hovered ? Theme.badgeRed : root.glyphColor
+        iconColor: modelData === "close" && captionBtn.hovered ? Theme.dangerText : root.glyphColor
         tooltip: modelData === "minimize"
                  ? I18n.t("Thu nhỏ", "Minimize")
                  : (modelData === "maximize"

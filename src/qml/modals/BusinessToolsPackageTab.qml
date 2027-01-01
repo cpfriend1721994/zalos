@@ -90,7 +90,7 @@ Flickable {
                         anchors.centerIn: parent
                         name: "check"
                         size: 12
-                        color: Theme.onlineGreen
+                        color: Theme.successText
                     }
                 }
                 ZText {

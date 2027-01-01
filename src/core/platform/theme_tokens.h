@@ -28,6 +28,8 @@ class ThemeTokens : public QObject {
     Q_PROPERTY(QColor activeness READ activeness NOTIFY colorsChanged FINAL)
     Q_PROPERTY(QColor inactiveSubtle READ inactiveSubtle NOTIFY colorsChanged FINAL)
     Q_PROPERTY(QColor linkColor READ linkColor NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor dangerText READ dangerText NOTIFY colorsChanged FINAL)
+    Q_PROPERTY(QColor successText READ successText NOTIFY colorsChanged FINAL)
     Q_PROPERTY(QColor mediaPlaceholder READ mediaPlaceholder NOTIFY colorsChanged FINAL)
     Q_PROPERTY(QColor timestampPill READ timestampPill NOTIFY colorsChanged FINAL)
     Q_PROPERTY(QColor reactionBackground READ reactionBackground NOTIFY colorsChanged FINAL)
@@ -108,6 +110,8 @@ public:
     QColor activeness() const { return m_theme ? m_theme->activenessColor() : QColor(); }
     QColor inactiveSubtle() const { return m_theme ? m_theme->inactiveSubtleColor() : QColor(); }
     QColor linkColor() const { return m_theme ? m_theme->uiLinkColor() : QColor(); }
+    QColor dangerText() const { return m_theme ? m_theme->dangerTextColor() : QColor(); }
+    QColor successText() const { return m_theme ? m_theme->successTextColor() : QColor(); }
     QColor mediaPlaceholder() const { return m_theme ? m_theme->mediaPlaceholderColor() : QColor(); }
     QColor timestampPill() const { return m_theme ? m_theme->timestampColor() : QColor(); }
     QColor reactionBackground() const { return m_theme ? m_theme->reactionSurfaceColor() : QColor(); }

@@ -140,7 +140,7 @@ ZModal {
                     visible: texts.voters !== ""
                     text: texts.voters
                     interactive: root.canViewVoters
-                    color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                    color: root.canViewVoters ? Theme.linkColor : ThemeManager.secondaryTextColor
                     onClicked: root.showVotersPage(true)
                 }
 

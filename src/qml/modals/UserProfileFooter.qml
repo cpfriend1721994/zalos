@@ -44,8 +44,8 @@ RowLayout {
     ProfileFooterButton {
         objectName: "profileBlockUser"
         iconName: ZaloClient.profile.isBlocked ? "check" : "block"
-        iconColor: ZaloClient.profile.isBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
-        textColor: ZaloClient.profile.isBlocked ? Theme.onlineGreen : ThemeManager.textColor
+        iconColor: ZaloClient.profile.isBlocked ? Theme.successText : ThemeManager.secondaryTextColor
+        textColor: ZaloClient.profile.isBlocked ? Theme.successText : ThemeManager.textColor
         text: ZaloClient.profile.isBlocked ? I18n.t("Bỏ chặn", "Unblock") : I18n.t("Chặn", "Block")
         tooltip: ZaloClient.profile.isBlocked
                      ? I18n.t("Bỏ chặn người này", "Unblock user")
@@ -64,7 +64,7 @@ RowLayout {
         visible: ZaloClient.isLoggedIn && ZaloClient.profile.isFriend && !ZaloClient.profile.isSelf
                  && ZaloClient.profile.userId !== ZaloClient.myCloudId
         iconName: ZaloClient.profile.feedBlocked ? "check" : "block"
-        iconColor: ZaloClient.profile.feedBlocked ? Theme.onlineGreen : ThemeManager.secondaryTextColor
+        iconColor: ZaloClient.profile.feedBlocked ? Theme.successText : ThemeManager.secondaryTextColor
         text: ZaloClient.profile.feedBlocked
                ? I18n.t("Hiện nhật ký", "Show diary")
                : I18n.t("Ẩn nhật ký", "Hide diary")
@@ -78,8 +78,8 @@ RowLayout {
         objectName: "profileRemoveFriend"
         visible: !ZaloClient.profile.isSelf && ZaloClient.profile.isFriend
         iconName: "user_remove"
-        iconColor: Theme.badgeRed
-        textColor: Theme.badgeRed
+        iconColor: Theme.dangerText
+        textColor: Theme.dangerText
         hoverColor: ThemeManager.errorBackgroundColor
         text: I18n.t("Xóa bạn", "Unfriend")
         tooltip: I18n.t("Xóa khỏi danh sách bạn bè", "Remove friend")

@@ -243,7 +243,7 @@ void TileRowItem::paintTile(QSGNode* parent, qreal dpr) const {
         ScenePaint::addBox(parent, window(), m_parts.tile, {.fill = m_card ? theme->hoverColor() : theme->accentTonalColor(), .radius = radius}, dpr);
     }
     const QSizeF icon = square(isBank() ? kBankIcon : kTileIcon);
-    ScenePaint::addIcon(parent, window(), tileIcon(), isBank() ? theme->accentTonalTextColor() : theme->accentColor(),
+    ScenePaint::addIcon(parent, window(), tileIcon(), m_card && !isBank() ? theme->uiLinkColor() : theme->accentTonalTextColor(),
                         QRectF(ScenePaint::centered(m_parts.tile, icon), icon), dpr);
 }
 

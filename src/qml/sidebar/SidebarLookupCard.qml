@@ -85,7 +85,7 @@ Rectangle {
             wrapMode: Text.WordWrap
             text: card.lookup.error
             font.pixelSize: Theme.fontCaption
-            color: Theme.badgeRed
+            color: Theme.dangerText
         }
 
         RowLayout {

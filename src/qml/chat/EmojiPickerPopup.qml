@@ -93,13 +93,13 @@ ZSurface {
                         anchors.centerIn: parent
                         text: tabItem.title
                         font.weight: tabItem.current ? Font.DemiBold : Font.Normal
-                        color: tabItem.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                        color: tabItem.current ? Theme.linkColor : ThemeManager.secondaryTextColor
                     }
                     Rectangle {
                         anchors.bottom: tabItem.bottom
                         width: tabItem.width
                         height: 2
-                        color: tabItem.current ? Theme.zaloBlue : "transparent"
+                        color: tabItem.current ? Theme.linkColor : "transparent"
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -422,7 +422,7 @@ ZSurface {
                     radius: Theme.dp8
                     iconName: pack.packId === -1 ? "clock" : ""
                     iconSize: 20
-                    iconColor: pack.selected ? Theme.zaloBlue : ThemeManager.iconColor
+                    iconColor: pack.selected ? Theme.linkColor : ThemeManager.iconColor
                     tooltip: pack.packId === -1 ? I18n.t("Gần đây", "Recent") : pack.packName
                     tooltipDelay: 0
                     onClicked: {

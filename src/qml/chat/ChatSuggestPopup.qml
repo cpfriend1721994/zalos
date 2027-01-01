@@ -57,7 +57,7 @@ ZPopup {
             personName: sugView.name
             title: sugRow.mention ? "@" + sugView.name : "/" + sugView.keyword
             titleBold: !sugRow.mention
-            titleColor: sugRow.mention ? ThemeManager.textColor : Theme.zaloBlue
+            titleColor: sugRow.mention ? ThemeManager.textColor : Theme.linkColor
             detail: sugRow.mention ? sugView.hint : sugView.preview
             detailPixelSize: Theme.fontCaption
             onClicked: suggestPopup.chosen(sugRow.index)

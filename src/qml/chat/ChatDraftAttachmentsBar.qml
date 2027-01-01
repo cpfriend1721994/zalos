@@ -68,7 +68,7 @@ ZSurface {
                     ZIcon {
                         name: draftChip.glyph
                         size: 18
-                        color: Theme.zaloBlue
+                        color: Theme.linkColor
                     }
                     ZText {
                         id: draftNameText

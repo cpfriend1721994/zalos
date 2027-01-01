@@ -61,7 +61,7 @@ ZModal {
                 wrapMode: Text.Wrap
                 text: root.preview.error
                 font.pixelSize: Theme.fontCaption
-                color: Theme.badgeRed
+                color: Theme.dangerText
             }
 
             ColumnLayout {

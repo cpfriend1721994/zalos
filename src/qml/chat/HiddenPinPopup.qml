@@ -45,7 +45,7 @@ ZDialog {
         text: pinFlow.body
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        color: pinFlow.step === HiddenPinFlow.ResetStep ? Theme.badgeRed : ThemeManager.secondaryTextColor
+        color: pinFlow.step === HiddenPinFlow.ResetStep ? Theme.dangerText : ThemeManager.secondaryTextColor
     }
 
     Item {
@@ -110,7 +110,7 @@ ZDialog {
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
         font.pixelSize: Theme.fontCaption
-        color: Theme.badgeRed
+        color: Theme.dangerText
     }
 
     Text {
@@ -120,7 +120,7 @@ ZDialog {
         textFormat: Text.StyledText
         text: I18n.t("Quên mã PIN? Bạn phải <a href=\"reset\">cài đặt lại mã.</a>",
                      "Forgot your PIN? You have to <a href=\"reset\">reset it.</a>")
-        linkColor: Theme.zaloBlue
+        linkColor: Theme.linkColor
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontCaption
         color: ThemeManager.secondaryTextColor

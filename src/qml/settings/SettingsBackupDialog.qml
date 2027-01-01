@@ -264,7 +264,7 @@ ZDialog {
                                 Layout.alignment: Qt.AlignTop
                                 name: root.plan.done ? "check" : "info"
                                 size: 20
-                                color: root.plan.done ? Theme.onlineGreen : Theme.badgeRed
+                                color: root.plan.done ? Theme.successText : Theme.dangerText
                             }
                             ZText {
                                 objectName: "backupResultText"

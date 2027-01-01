@@ -35,7 +35,7 @@ FocusScope {
     property real clearInset: Theme.dp4
     property real clearGap: 4
     property int clearIconSize: 12
-    property color clearIconColor: ThemeManager.textColor
+    property color clearIconColor: ThemeManager.secondaryTextColor
     property string clearTooltip: I18n.t("Xóa tìm kiếm", "Clear search")
     property bool refocusOnClear: true
     property bool resetInputMethodOnClear: false

@@ -64,7 +64,7 @@ Rectangle {
                   ? I18n.t("Sai quá nhiều lần. Thử lại sau ", "Too many attempts. Try again in ")
                     + ZaloClient.appLock.retryAfterSeconds + I18n.t(" giây", " seconds")
                   : (root.failed ? I18n.t("Mã khóa không đúng", "Wrong passcode") : "")
-            color: Theme.badgeRed
+            color: Theme.dangerText
             font.pixelSize: Theme.fontCaption
         }
         ZButton {

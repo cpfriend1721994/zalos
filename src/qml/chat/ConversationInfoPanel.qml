@@ -48,7 +48,7 @@ Rectangle {
             enabled: qa.usable
             opacity: qaCircle.enabled ? 1.0 : 0.5
             iconName: qa.icon
-            iconColor: qa.danger ? Theme.badgeRed : (qa.lit ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
+            iconColor: qa.danger ? Theme.dangerText : (qa.lit ? ThemeManager.accentTonalTextColor : ThemeManager.textColor)
             color: qa.lit ? ThemeManager.accentTonalColor
                              : (qaCircle.hovered ? ThemeManager.inputFillHoverColor : ThemeManager.inputFillColor)
             pressedScale: 1.0
@@ -219,7 +219,7 @@ Rectangle {
                             id: communityBadgeRow
                             anchors.centerIn: parent
                             spacing: Theme.dp4
-                            ZIcon { name: "group"; size: 12; color: Theme.zaloBlue }
+                            ZIcon { name: "group"; size: 12; color: Theme.linkColor }
                             ZHint {
                                 font.weight: Font.DemiBold
                                 text: I18n.t("Cộng đồng", "Community")
@@ -269,7 +269,7 @@ Rectangle {
                         Layout.bottomMargin: Theme.dp2
                         spacing: Theme.dp8
 
-                        ZIcon { name: "timer"; size: 16; color: Theme.zaloBlue }
+                        ZIcon { name: "timer"; size: 16; color: Theme.linkColor }
                         ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")

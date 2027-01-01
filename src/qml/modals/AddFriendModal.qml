@@ -142,7 +142,7 @@ ZModal {
                     anchors.verticalCenter: searchErrorCard.verticalCenter
                     anchors.margins: Theme.dp10
                     text: root.finder.error
-                    color: Theme.badgeRed
+                    color: Theme.dangerText
                     font.pixelSize: Theme.fontCaption
                     wrapMode: Text.WordWrap
                 }
@@ -259,13 +259,13 @@ ZModal {
                                 Layout.fillWidth: true
                                 title: root.finder.user.name
                                 titlePx: Theme.fontTitle
-                                titleColor: foundProfileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.textColor
+                                titleColor: foundProfileMouse.containsMouse ? Theme.linkColor : ThemeManager.textColor
                                 detail: root.finder.user.isFriend
                                         ? I18n.t("Đã là bạn bè", "Already friends")
                                         : (root.finder.user.subtitle !== ""
                                            ? root.finder.user.subtitle
                                            : I18n.t("Người dùng Zalo", "Zalo user"))
-                                detailColor: root.finder.user.isFriend ? Theme.onlineGreen : ThemeManager.secondaryTextColor
+                                detailColor: root.finder.user.isFriend ? Theme.successText : ThemeManager.secondaryTextColor
                             }
                         }
 
@@ -293,7 +293,7 @@ ZModal {
                         Layout.fillWidth: true
                         text: root.finder.requestMessage
                         font.pixelSize: Theme.fontCaption
-                        color: root.finder.requestOk ? Theme.onlineGreen : Theme.badgeRed
+                        color: root.finder.requestOk ? Theme.successText : Theme.dangerText
                         wrapMode: Text.WordWrap
                     }
 

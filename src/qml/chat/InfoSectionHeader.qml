@@ -18,7 +18,7 @@ ZTile {
     leftInset: Theme.dp4
     rightInset: Theme.dp28 + (header.showAdd ? Theme.dp34 : 0)
     itemSpacing: Theme.dp8
-    iconColor: Theme.zaloBlue
+    iconColor: Theme.linkColor
     fontWeight: Font.DemiBold
     text: header.title + " (" + header.count + ")"
 
@@ -31,7 +31,7 @@ ZTile {
         height: Theme.dp26
         iconName: "plus"
         iconSize: 15
-        iconColor: Theme.zaloBlue
+        iconColor: Theme.linkColor
         tooltip: header.addTip
         onClicked: header.addRequested()
     }

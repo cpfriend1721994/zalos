@@ -56,7 +56,7 @@ ZTile {
             opacity: reminderRow.hovered || removeButton.activeFocus || InputActivity.touchActive ? 1 : 0
             iconName: "trash"
             iconSize: 14
-            iconColor: Theme.badgeRed
+            iconColor: Theme.dangerText
             pressTint: false
             pressedScale: 1.0
             onClicked: reminderRow.removeRequested()

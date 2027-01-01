@@ -69,7 +69,7 @@ ZModal {
         height: Theme.dp26
         iconName: action.icon
         iconSize: 15
-        iconColor: action.danger ? Theme.badgeRed : ThemeManager.iconColor
+        iconColor: action.danger ? Theme.dangerText : ThemeManager.iconColor
         tooltip: action.tip
         onClicked: action.triggered()
     }
@@ -234,6 +234,6 @@ ZModal {
         wrapMode: Text.Wrap
         text: root.error
         font.pixelSize: Theme.fontCaption
-        color: Theme.badgeRed
+        color: Theme.dangerText
     }
 }

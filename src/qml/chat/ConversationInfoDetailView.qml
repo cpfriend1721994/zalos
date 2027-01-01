@@ -81,7 +81,7 @@ Item {
                     visible: !detailView.searchOpen
                     name: detailView.info.emptyIcon
                     size: 16
-                    color: Theme.zaloBlue
+                    color: Theme.linkColor
                 }
 
                 ZText {
@@ -122,7 +122,7 @@ Item {
                     iconName: "image"
                     iconSize: 18
                     highlighted: detailView.linkPreviews
-                    iconColor: detailView.linkPreviews ? Theme.zaloBlue : ThemeManager.textColor
+                    iconColor: detailView.linkPreviews ? Theme.linkColor : ThemeManager.secondaryTextColor
                     tooltip: detailView.linkPreviews ? I18n.t("Ẩn xem trước link", "Hide link previews")
                                                  : I18n.t("Xem trước tất cả link", "Show link previews")
                     onClicked: detailView.linkPreviews = !detailView.linkPreviews

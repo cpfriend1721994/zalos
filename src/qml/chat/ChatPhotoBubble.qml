@@ -97,7 +97,7 @@ Item {
                 visible: !mediaBox.mediaTooLarge
                 text: I18n.t("Nhấn để thử lại", "Click to retry")
                 font.pixelSize: Theme.fontCaption
-                color: Theme.zaloBlue
+                color: Theme.linkColor
             }
         }
     }

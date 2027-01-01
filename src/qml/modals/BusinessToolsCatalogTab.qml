@@ -99,7 +99,7 @@ Item {
                                 iconName: "link"
                                 iconSize: 10
                                 textColor: ThemeManager.secondaryTextColor
-                                hoverTextColor: Theme.zaloBlue
+                                hoverTextColor: Theme.linkColor
                                 tooltip: I18n.t("Chia sẻ danh mục: sao chép liên kết", "Share catalog: copy link")
                                 tooltipDelay: 400
                                 onClicked: ZaloClient.business.copyCatalogLink(catChip.modelData.catalogId)
@@ -248,7 +248,7 @@ Item {
                         borderWidth: 1
                         iconName: "image"
                         iconSize: 22
-                        iconColor: Theme.zaloBlue
+                        iconColor: Theme.linkColor
                         enabled: !ZaloClient.business.savingProduct
                         tooltip: I18n.t("Thêm ảnh sản phẩm", "Add product photo")
                         tooltipDelay: 400
@@ -361,7 +361,7 @@ Item {
                                 anchors.centerIn: parent
                                 name: "catalog"
                                 size: 22
-                                color: Theme.zaloBlue
+                                color: Theme.linkColor
                             }
                         }
 
@@ -385,7 +385,7 @@ Item {
                                 text: prodRow.modelData.priceLabel
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: Font.DemiBold
-                                color: Theme.zaloBlue
+                                color: Theme.linkColor
                                 elide: Text.ElideRight
                             }
                         }

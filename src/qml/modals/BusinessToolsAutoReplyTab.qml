@@ -154,7 +154,7 @@ Item {
                     wrapMode: Text.Wrap
                     text: I18n.t("Thời gian kết thúc phải khác thời gian bắt đầu.", "End time must be different from start time.")
                     font.pixelSize: Theme.fontCaption
-                    color: Theme.badgeRed
+                    color: Theme.dangerText
                 }
                 RowLayout {
                     Layout.fillWidth: true

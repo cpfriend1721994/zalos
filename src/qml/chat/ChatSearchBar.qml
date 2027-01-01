@@ -76,7 +76,7 @@ Rectangle {
         anchors.rightMargin: Theme.dp16
         spacing: Theme.dp10
 
-        ZIcon { name: "search"; size: 16; color: Theme.zaloBlue }
+        ZIcon { name: "search"; size: 16; color: Theme.linkColor }
 
         TextInput {
             id: inChatSearchInput
@@ -123,7 +123,7 @@ Rectangle {
                   ? I18n.t("Không có kết quả trong tin đã tải", "No results in loaded messages")
                   : (bar.hits.length - bar.cursor) + "/" + bar.hits.length
             font.pixelSize: Theme.fontCaption
-            color: bar.hits.length === 0 ? ThemeManager.secondaryTextColor : Theme.zaloBlue
+            color: bar.hits.length === 0 ? ThemeManager.secondaryTextColor : Theme.linkColor
         }
 
         ListModel {
@@ -159,7 +159,7 @@ Rectangle {
             iconName: searchResultsPopup.visible ? "eye_off" : "eye"
             iconSize: 16
             highlighted: searchResultsPopup.visible
-            iconColor: searchResultsPopup.visible ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+            iconColor: searchResultsPopup.visible ? Theme.linkColor : ThemeManager.secondaryTextColor
             tooltip: searchResultsPopup.visible ? I18n.t("Ẩn danh sách kết quả", "Hide result list")
                                                 : I18n.t("Xem danh sách kết quả", "Show result list")
             onClicked: {

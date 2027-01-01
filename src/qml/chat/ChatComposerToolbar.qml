@@ -22,11 +22,11 @@ Rectangle {
         radius: Theme.dp4
         color: "transparent"
         pressedScale: 0.94
-        iconColor: tool.alert === 2 ? Theme.badgeRed
+        iconColor: tool.alert === 2 ? Theme.dangerText
                  : tool.alert === 1 ? Theme.warningColor
-                 : tool.active ? Theme.zaloBlue
+                 : tool.active ? Theme.linkColor
                  : tool.pressed ? Theme.zaloBlueHover
-                 : tool.hovered ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                 : tool.hovered ? Theme.linkColor : ThemeManager.secondaryTextColor
     }
 
     ComposerToolModel {

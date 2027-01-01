@@ -30,7 +30,7 @@ PersonRowItem {
     titleColor: memberRow.memberName !== "" ? ThemeManager.textColor : ThemeManager.secondaryTextColor
     detail: memberRow.memberRole === "owner" ? I18n.t("Trưởng nhóm", "Owner")
               : (memberRow.memberRole !== "member" ? I18n.t("Phó nhóm", "Deputy") : "")
-    detailColor: Theme.zaloBlue
+    detailColor: Theme.linkColor
     detailPixelSize: Theme.fontCaption
     highlighted: memberHover.hovered
     trailingWidth: memberRow.menuShown ? Theme.dp26 : 0

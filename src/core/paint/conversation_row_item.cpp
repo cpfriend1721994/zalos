@@ -83,9 +83,9 @@ QString ConversationRowItem::subtitleNow() const {
 QColor ConversationRowItem::subtitleInk() const {
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return m_subtitleColor;
-    if (m_data.isTyping) return theme->accentColor();
-    if (m_data.hasDraft && !m_current) return theme->badgeColor();
-    if (!m_data.hasLastMessage && m_data.isOnline) return theme->successColor();
+    if (m_data.isTyping) return theme->uiLinkColor();
+    if (m_data.hasDraft && !m_current) return theme->dangerTextColor();
+    if (!m_data.hasLastMessage && m_data.isOnline) return theme->successTextColor();
     return m_data.unreadCount > 0 ? theme->textColor() : theme->secondaryTextColor();
 }
 
@@ -379,13 +379,13 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return;
     const QColor accent = theme->accentColor();
-    const QColor muted = theme->secondaryTextColor();
+    const QColor faint = theme->iconColor();
     if (!parts.pickMark.isEmpty()) ScenePaint::addPickMark(root, window(), parts.pickMark, m_picked, dpr);
     ScenePaint::addText(root, window(), ScenePaint::TextLine(m_title, titleFont(), parts.title.width()),
                         parts.title.topLeft(), theme->textColor());
     if (!parts.time.isEmpty()) {
         ScenePaint::addText(root, window(), ScenePaint::TextLine(m_timeText, timeFont()), parts.time.topLeft(),
-                            m_data.unreadCount > 0 ? accent : muted);
+                            m_data.unreadCount > 0 ? theme->uiLinkColor() : theme->secondaryTextColor());
     }
     ScenePaint::addText(root, window(), ScenePaint::TextLine(m_subtitle, subtitleFont(), parts.subtitle.width()),
                         parts.subtitle.topLeft(), m_subtitleColor);
@@ -395,8 +395,8 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
                                         parts.tagPill.width() - ScenePaint::dp(8));
         ScenePaint::addText(root, window(), text, ScenePaint::centered(parts.tagPill, QSizeF(text.width(), text.height())), Qt::white);
     }
-    if (!parts.mutedIcon.isEmpty()) ScenePaint::addIcon(root, window(), QStringLiteral("bell_off"), muted, parts.mutedIcon, dpr);
-    if (!parts.pinnedIcon.isEmpty()) ScenePaint::addIcon(root, window(), QStringLiteral("pin"), muted, parts.pinnedIcon, dpr);
+    if (!parts.mutedIcon.isEmpty()) ScenePaint::addIcon(root, window(), QStringLiteral("bell_off"), faint, parts.mutedIcon, dpr);
+    if (!parts.pinnedIcon.isEmpty()) ScenePaint::addIcon(root, window(), QStringLiteral("pin"), faint, parts.pinnedIcon, dpr);
     if (!parts.labelIcon.isEmpty()) ScenePaint::addIcon(root, window(), QStringLiteral("label"), tagFill(), parts.labelIcon, dpr);
     if (!parts.mentionBadge.isEmpty()) {
         ScenePaint::addBox(root, window(), parts.mentionBadge, {.fill = accent, .radius = parts.mentionBadge.width() / 2.0}, dpr);

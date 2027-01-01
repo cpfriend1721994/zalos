@@ -560,7 +560,7 @@ Window {
             QVERIFY(theme.isDarkMode());
             QCOMPARE(theme.backgroundColor(), QColor("#22262B"));
             QCOMPARE(theme.chatBackgroundColor(), QColor("#16191D"));
-            QCOMPARE(theme.textColor(), QColor("#DFE2E7"));
+            QCOMPARE(theme.textColor(), QColor("#E8ECEF"));
         }
         QGuiApplication::setPalette(original);
     }
@@ -3182,15 +3182,9 @@ Window {
                 && pinBar == (tm.isDarkMode()
                     ? QColor(std::min(255, tm.pinnedColor().red() + 11), std::min(255, tm.pinnedColor().green() + 11),
                              std::min(255, tm.pinnedColor().blue() + 11))
-                    : [&tm]() {
-                          const bool hc = tm.lightVariant() == ThemeManager::LightHighContrast;
-                          const QColor surface(0xF8, 0xF9, 0xFB);
-                          const QColor chat(0xD6, 0xD9, 0xDE);
-                          const QColor ref = hc ? QColor::fromRgbF((surface.redF() + chat.redF()) * 0.5, (surface.greenF() + chat.greenF()) * 0.5,
-                                                                   (surface.blueF() + chat.blueF()) * 0.5, 1.0)
-                                                : tm.chatChromeColor();
-                          const int offset = hc ? 11 : 7;
-                          return QColor(std::max(0, ref.red() - offset), std::max(0, ref.green() - offset), std::max(0, ref.blue() - offset));
+                    : [&tm, &chrome]() {
+                          const int offset = tm.lightVariant() == ThemeManager::LightHighContrast ? 11 : 3;
+                          return QColor(std::max(0, chrome.red() - offset), std::max(0, chrome.green() - offset), std::max(0, chrome.blue() - offset));
                       }())
                 && popupBorderReadable()
                 && ThemeManager::contrastRatio(tm.textColor(), pinBar) >= 4.5
@@ -3213,12 +3207,8 @@ Window {
             const auto lightGap = [](const QColor& a, const QColor& b) {
                 return ThemeManager::oklabLightness(a) - ThemeManager::oklabLightness(b);
             };
-            const QColor hover = tm.hoverColor();
-            const double a = hover.alphaF();
-            const QColor hoverOnSurface = QColor::fromRgbF(hover.redF() * a + surface.redF() * (1.0 - a),
-                hover.greenF() * a + surface.greenF() * (1.0 - a), hover.blueF() * a + surface.blueF() * (1.0 - a));
             const bool pinnedStandsOut = tm.isDarkMode()
-                || (lightGap(surface, pinned) >= 0.05 && lightGap(surface, hoverOnSurface) < lightGap(surface, pinned));
+                || (lightGap(surface, pinned) >= 0.015 && (tm.lightVariant() == ThemeManager::LightHighContrast || lightGap(surface, pinned) <= 0.05));
             const bool pinnedHoverApart = std::abs(lightGap(tm.pinnedHoverColor(), pinned)) >= 0.015;
             return pinned.alpha() == 255 && pinnedApart && pinnedStandsOut && pinnedHoverApart
                 && ThemeManager::contrastRatio(tm.textColor(), pinned) >= 4.5
@@ -3229,6 +3219,27 @@ Window {
                 && ThemeManager::contrastRatio(tm.textColor(), tm.titleBarColor()) >= 7.0
                 && titleBarApart()
                 && chromeLayersApart();
+        };
+        const auto coloredTextReadable = [&tm]() {
+            bool ok = true;
+            for (const QColor& bg : {tm.surfaceColor(), tm.cardBackgroundColor(), tm.selectedColor(), tm.chatBackgroundColor()}) {
+                for (const QColor& ink : {tm.uiLinkColor(), tm.dangerTextColor(), tm.successTextColor(), tm.secondaryTextColor()}) {
+                    const double ratio = ThemeManager::contrastRatio(ink, bg);
+                    if (ratio < 4.5) qWarning("%s on %s %.2f", qPrintable(ink.name()), qPrintable(bg.name()), ratio);
+                    ok &= ratio >= 4.5;
+                }
+            }
+            return ok;
+        };
+        const auto textLevelsApart = [&tm](bool highContrast) {
+            const QColor bg = tm.surfaceColor();
+            const double primary = ThemeManager::contrastRatio(tm.textColor(), bg);
+            const double secondary = ThemeManager::contrastRatio(tm.secondaryTextColor(), bg);
+            const double icon = ThemeManager::contrastRatio(tm.iconColor(), bg);
+            const bool ok = highContrast ? primary > secondary
+                                         : primary >= secondary * 2.0 && secondary >= icon * 1.25 && primary <= 15.5;
+            if (!ok) qWarning("text levels %.2f %.2f %.2f", primary, secondary, icon);
+            return ok;
         };
         for (const int combo : {0, 1, 2, 3, 4, 5, 6, 7}) {
             const int mode = combo >= 4 ? 1 : 0;
@@ -3272,6 +3283,10 @@ Window {
             legible &= readable("secondary on own bubble", tm.secondaryTextColor(), tm.chatBubbleMine(), 4.5);
             legible &= readable("placeholder on popup", tm.placeholderColor(), tm.elevatedSurfaceColor(), 4.5);
             legible &= readable("success on surface", tm.successColor(), tm.surfaceColor(), 3.0);
+            legible &= readable("secondary on chat", tm.secondaryTextColor(), tm.chatBackgroundColor(), 4.5);
+            legible &= readable("icon on surface", tm.iconColor(), tm.surfaceColor(), 3.0);
+            legible &= textLevelsApart(variant == 2);
+            legible &= coloredTextReadable();
             legible &= layered("card on surface", tm.cardBackgroundColor(), tm.surfaceColor(), 0.015);
             legible &= layered("own bubble on chat", tm.chatBubbleMine(), tm.chatBackgroundColor(), 0.03);
             QVERIFY2(legible, qPrintable(QString::number(combo)));
@@ -3386,6 +3401,18 @@ Window {
                 }
             }
         }
+        for (const int combo : {0, 1, 2, 3, 4, 5, 6, 7}) {
+            const int mode = combo >= 4 ? 1 : 0;
+            tm.setThemeMode(mode);
+            if (mode == 0) tm.setLightVariant(combo);
+            else tm.setDarkVariant(combo - 4);
+            for (const char* accent : {"#3080AA", "#E0457B", "#F2C200", "#2E7D32", "#7C4DFF", "#8A8F98"}) {
+                QVERIFY(tm.setCustomAccent(QLatin1String(accent)));
+                const QByteArray where = QByteArray(accent) + " combo " + QByteArray::number(combo);
+                QVERIFY2(coloredTextReadable(), where.constData());
+                QVERIFY2(ThemeManager::contrastRatio(tm.secondaryTextColor(), tm.chatBubbleMine()) >= 4.5, where.constData());
+            }
+        }
         tm.setAccentPreset(QStringLiteral("blue"));
         tm.setLightVariant(0);
         tm.setDarkVariant(0);
@@ -3438,7 +3465,7 @@ Window {
         tm.setThemeMode(ThemeManager::ZaloLight);
         QVERIFY(tm.setCustomAccent(QStringLiteral("#E0457B")));
         QVERIFY(pinnedAndTitleBarReadable());
-        QCOMPARE(tm.pinnedColor(), QColor(QStringLiteral("#E2E5E9")));
+        QCOMPARE(tm.pinnedColor(), QColor(QStringLiteral("#F0F2F5")));
         tm.setThemeMode(ThemeManager::ZaloDark);
         QVERIFY(pinnedAndTitleBarReadable());
         tm.setAccentPreset(QStringLiteral("blue"));

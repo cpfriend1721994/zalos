@@ -116,7 +116,7 @@ MessageFooterItem {
                     textFormat: Text.StyledText
                     text: root.statusLabel + " <a href=\"action\">"
                           + (root.resendShown ? I18n.t("Gửi lại", "Resend") : I18n.t("Hủy", "Cancel")) + "</a>"
-                    linkColor: Theme.zaloBlue
+                    linkColor: Theme.linkColor
                     onLinkActivated: {
                         if (root.resendShown) root.resendRequested();
                         else root.cancelRequested();

@@ -23,7 +23,7 @@ ZSurface {
         id: content
         anchors.centerIn: parent
         spacing: Theme.dp8
-        ZIcon { anchors.verticalCenter: content.verticalCenter; name: "chevron_up"; size: 16; color: Theme.zaloBlue }
+        ZIcon { anchors.verticalCenter: content.verticalCenter; name: "chevron_up"; size: 16; color: Theme.linkColor }
         Rectangle {
             antialiasing: true
             anchors.verticalCenter: content.verticalCenter
@@ -46,7 +46,7 @@ ZSurface {
                              : (ThemeManager.emojiFontFamily !== "" ? ThemeManager.emojiFontFamily : Theme.fontFamily)
                 font.pixelSize: glyphBox.isMentionGlyph ? Theme.fontBody : Theme.fontEmojiStrike
                 font.weight: glyphBox.isMentionGlyph ? Font.DemiBold : Font.Normal
-                color: glyphBox.isMentionGlyph ? Theme.zaloBlue : ThemeManager.textColor
+                color: glyphBox.isMentionGlyph ? Theme.linkColor : ThemeManager.textColor
                 renderType: glyphBox.isMentionGlyph ? Text.NativeRendering : Text.QtRendering
                 scale: glyphBox.isMentionGlyph ? 1.0 : (glyphBox.width / 36)
                 smooth: true

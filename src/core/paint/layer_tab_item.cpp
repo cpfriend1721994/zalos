@@ -59,7 +59,7 @@ void LayerTabItem::measure() {
 void LayerTabItem::paintFront(QSGNode* parent, qreal dpr) const {
     const auto* theme = ThemeManager::s_instance;
     if (!theme) return;
-    const QColor accent = theme->accentColor();
+    const QColor accent = theme->uiLinkColor();
     ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_title, titleFont()), m_parts.title.topLeft(),
                         m_selected ? accent : theme->secondaryTextColor());
     if (!m_parts.badge.isEmpty()) {

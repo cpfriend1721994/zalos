@@ -297,7 +297,7 @@ Rectangle {
                 implicitHeight: Theme.dp36
                 bottomInset: 1
                 iconName: "user_add"
-                iconColor: Theme.zaloBlue
+                iconColor: Theme.linkColor
                 text: I18n.t("%1 người đang chờ phê duyệt", "%1 people waiting for approval").arg(ZaloClient.currentGroupPendingCount)
                 actionText: I18n.t("Xem", "View")
                 actionName: "pendingJoinReviewLink"

@@ -105,7 +105,6 @@ ColumnLayout {
             visible: root.pollId > 0
             text: I18n.t("Xem", "View")
             font.weight: Font.DemiBold
-            color: Theme.zaloBlue
             onClicked: root.openDialog(false)
         }
     }
@@ -159,7 +158,7 @@ ColumnLayout {
                 visible: texts.voters !== ""
                 text: texts.voters
                 interactive: root.canViewVoters
-                color: root.canViewVoters ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                color: root.canViewVoters ? Theme.linkColor : ThemeManager.secondaryTextColor
                 onClicked: root.openDialog(true)
             }
 

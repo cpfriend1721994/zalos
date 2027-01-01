@@ -88,7 +88,7 @@ Rectangle {
                 opacity: enabled ? 1.0 : 0.45
                 iconName: soundPicker.previewing ? "stop" : "volume"
                 iconSize: 18
-                iconColor: soundPicker.previewing ? Theme.badgeRed : ThemeManager.secondaryTextColor
+                iconColor: soundPicker.previewing ? Theme.dangerText : ThemeManager.secondaryTextColor
                 tooltip: soundPicker.previewing ? I18n.t("Dừng", "Stop") : I18n.t("Nghe thử", "Preview")
                 onClicked: {
                     if (soundPicker.previewing)

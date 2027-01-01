@@ -171,7 +171,7 @@ void TypingPillItem::paintFront(QSGNode* parent, qreal) const {
     const qreal left = kTypingLeft + m_dots->implicitWidth() + kTypingGap;
     const ScenePaint::TextLine line(label(), typingFont());
     ScenePaint::addText(parent, window(), line, QPointF(left, ScenePaint::centered(boundingRect(), QSizeF(0.0, line.height())).y()),
-                        ThemeManager::s_instance->accentColor());
+                        ThemeManager::s_instance->uiLinkColor());
 }
 
 ReplyBarItem::ReplyBarItem(QQuickItem* parent) : PressableItem(parent), m_close(new IconButtonItem(this)) {
@@ -203,7 +203,7 @@ void ReplyBarItem::paintFront(QSGNode* parent, qreal dpr) const {
     const qreal gap = ScenePaint::dp(kReplyGap);
     const QSizeF icon(ScenePaint::dp(16), ScenePaint::dp(16));
     const qreal iconLeft = ScenePaint::dp(14) + ScenePaint::dp(3) + gap;
-    ScenePaint::addIcon(parent, window(), QStringLiteral("reply"), theme->accentColor(),
+    ScenePaint::addIcon(parent, window(), QStringLiteral("reply"), theme->uiLinkColor(),
                         QRectF(QPointF(iconLeft, ScenePaint::centered(boundingRect(), icon).y()), icon), dpr);
     const qreal left = iconLeft + icon.width() + gap;
     const qreal room = qMax(0.0, m_close->x() - gap - left);

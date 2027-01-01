@@ -69,12 +69,12 @@ Loader {
                         itemSpacing: Theme.dp12
                         iconName: cat.glyph
                         iconSize: 20
-                        iconColor: cat.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+                        iconColor: cat.current ? Theme.linkColor : ThemeManager.secondaryTextColor
                         text: cat.label
                         fontPx: Theme.fontBody
                         boldWhenSelected: true
                         selected: cat.current
-                        selectedTextColor: Theme.zaloBlue
+                        selectedTextColor: Theme.linkColor
                         onClicked: pane.pages.open(cat.key)
 
                         ZHint {

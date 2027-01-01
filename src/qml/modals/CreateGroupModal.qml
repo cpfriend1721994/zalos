@@ -137,7 +137,7 @@ ZModal {
         Layout.fillWidth: true
         text: root.resultMessage
         font.pixelSize: Theme.fontCaption
-        color: Theme.badgeRed
+        color: Theme.dangerText
         wrapMode: Text.WordWrap
     }
 

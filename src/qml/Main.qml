@@ -187,7 +187,7 @@ Window {
                     text: "Zalos"
                     font.pixelSize: Theme.fontDisplay
                     font.weight: Font.DemiBold
-                    color: Theme.zaloBlue
+                    color: Theme.linkColor
                 }
 
                 RowLayout {
@@ -229,7 +229,6 @@ Window {
                     visible: ZaloClient.hasLoginError
                     text: I18n.t("Đăng nhập bằng tài khoản khác", "Sign in with another account")
                     font.pixelSize: Theme.fontBody
-                    color: Theme.zaloBlue
                     onClicked: ZaloClient.logout()
                 }
             }

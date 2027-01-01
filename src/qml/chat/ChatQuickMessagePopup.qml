@@ -61,7 +61,7 @@ ZPopup {
                 height: Theme.dp26
                 iconName: "plus"
                 iconSize: 16
-                iconColor: Theme.zaloBlue
+                iconColor: Theme.linkColor
                 tooltip: I18n.t("Tạo tin nhắn nhanh", "Create quick message")
                 onClicked: {
                     if (quickMsgPopup.formOpen && quickMsgPopup.editId === 0)
@@ -145,7 +145,7 @@ ZPopup {
                 leftInset: Theme.dp8
                 rightInset: qmButtons.width + Theme.dp8
                 text: "/" + quickView.keyword
-                textColor: Theme.zaloBlue
+                textColor: Theme.linkColor
                 fontWeight: Font.DemiBold
                 fontPx: Theme.fontCaption
                 detail: quickView.text + (quickView.hasMedia ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
@@ -178,7 +178,7 @@ ZPopup {
                         height: Theme.dp26
                         iconName: "trash"
                         iconSize: 14
-                        iconColor: Theme.badgeRed
+                        iconColor: Theme.dangerText
                         tooltip: I18n.t("Xóa tin nhắn nhanh", "Delete quick message")
                         onClicked: Confirm.deleteQuickMessage(quickView.quickId)
                     }

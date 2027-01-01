@@ -195,7 +195,7 @@ void CallCardItem::paintFront(QSGNode* parent, qreal dpr) const {
     const ScenePaint::TextLine note(detail(), noteFont(), room);
     const bool noted = !detail().isEmpty();
     const qreal top = middleOf(boundingRect(), title.height() + (noted ? note.height() : 0.0));
-    ScenePaint::addText(parent, window(), title, QPointF(left, top), m_missed ? theme->badgeColor() : theme->textColor());
+    ScenePaint::addText(parent, window(), title, QPointF(left, top), m_missed ? theme->dangerTextColor() : theme->textColor());
     if (noted) ScenePaint::addText(parent, window(), note, QPointF(left, top + title.height()), theme->secondaryTextColor());
 }
 
@@ -284,7 +284,7 @@ int FileCardItem::placeActions() {
         item->setRadius(ScenePaint::dp(4));
         item->setSize(QSizeF(side, side));
         item->setPosition(QPointF(width() - side - count * (side + gap), middleOf(boundingRect(), side)));
-        if (theme) item->setIconColor(action == PlayAction ? theme->accentColor() : theme->secondaryTextColor());
+        if (theme) item->setIconColor(action == PlayAction ? theme->uiLinkColor() : theme->secondaryTextColor());
         if (action == OpenAction) item->setTooltip(isFolder() ? L("Mở thư mục", "Open folder") : L("Mở tệp", "Open file"));
         else if (action == RevealAction) item->setTooltip(L("Mở thư mục chứa tệp", "Show in folder"));
         else if (action == PlayAction) item->setTooltip(L("Xem video", "Watch video"));
@@ -430,7 +430,7 @@ void VoiceCardItem::dressTranscribe() {
     m_transcribe->setVisible(shown);
     m_transcribe->setSize(QSizeF(ScenePaint::dp(kVoiceAction), ScenePaint::dp(kVoiceAction)));
     m_transcribe->setTooltip(m_transcribed ? L("Ẩn văn bản", "Hide text") : L("Chuyển thành văn bản", "Convert to text"));
-    if (const auto* theme = ThemeManager::s_instance) m_transcribe->setIconColor(m_transcribed ? theme->accentColor() : theme->secondaryTextColor());
+    if (const auto* theme = ThemeManager::s_instance) m_transcribe->setIconColor(m_transcribed ? theme->uiLinkColor() : theme->secondaryTextColor());
 }
 
 void VoiceCardItem::measure() {

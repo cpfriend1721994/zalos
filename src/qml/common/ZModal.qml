@@ -82,7 +82,7 @@ Item {
                     visible: modal.headerIcon !== ""
                     name: modal.headerIcon
                     size: 20
-                    color: Theme.zaloBlue
+                    color: Theme.linkColor
                 }
 
                 ZIconBadge {

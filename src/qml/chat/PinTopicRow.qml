@@ -30,8 +30,8 @@ ZTile {
     }
     function typeColor(): color {
         if (topicRow.topicType === 1) return Theme.goldStar;
-        if (topicRow.topicType === 3) return Theme.onlineGreen;
-        return Theme.zaloBlue;
+        if (topicRow.topicType === 3) return Theme.successText;
+        return Theme.linkColor;
     }
 
     RowLayout {

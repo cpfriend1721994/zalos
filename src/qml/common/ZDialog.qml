@@ -46,7 +46,7 @@ ZPopup {
                 visible: root.headerIcon !== ""
                 name: root.headerIcon
                 size: 20
-                color: Theme.zaloBlue
+                color: Theme.linkColor
             }
 
             ZText {

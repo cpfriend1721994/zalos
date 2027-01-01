@@ -127,7 +127,7 @@ void PollOptionItem::paintFront(QSGNode* parent, qreal dpr) const {
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(m_text, textFont(), m_parts.text.width()), m_parts.text.topLeft(), theme->textColor());
     }
     if (m_mark == Tick && m_checked) {
-        ScenePaint::addIcon(parent, window(), QStringLiteral("check"), theme->accentColor(), m_parts.mark, dpr);
+        ScenePaint::addIcon(parent, window(), QStringLiteral("check"), theme->uiLinkColor(), m_parts.mark, dpr);
     }
     if (m_showResult) {
         ScenePaint::addText(parent, window(), ScenePaint::TextLine(resultText(), resultFont()), m_parts.result.topLeft(), theme->secondaryTextColor());

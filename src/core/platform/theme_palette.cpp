@@ -17,13 +17,13 @@ namespace {
 
 constexpr ZaloPalette kLightStandard{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
-    .rail = 0xFF005AE0, .chat = 0xFFD6D9DE, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF081B3A, .secondaryText = 0xFF4A5569, .border = 0x1A000000, .bubbleMine = 0xFFF2F7FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD6E8FF, .pinned = 0xFFE2E5E9,
-    .inputFill = 0xFFE1E6EC, .inputFillHover = 0xFFD8DFE7, .controlFill = 0xFFF1F3F6, .controlFillHover = 0xFFE6E9EF,
-    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC9CCD3, .divider = 0x18000000, .placeholder = 0xFF515E72,
-    .icon = 0xFF5A6981, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
-    .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
+    .rail = 0xFF005AE0, .chat = 0xFFE0E3E8, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .text = 0xFF21252E, .secondaryText = 0xFF5F6571, .border = 0x1A000000, .bubbleMine = 0xFFF2F7FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFE3EFFF, .pinned = 0xFFF0F2F5,
+    .inputFill = 0xFFEBEEF2, .inputFillHover = 0xFFE3E7EC, .controlFill = 0xFFF1F3F6, .controlFillHover = 0xFFE6E9EF,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC9CCD3, .divider = 0x18000000, .placeholder = 0xFF5F6571,
+    .icon = 0xFF818794, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
+    .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF005AE0,
     .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF7D8690, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
     .dropOverlay = 0xFFF0F7FF, .badge = 0xFFC31818, .success = 0xFF2B9A52, .errorBackground = 0xFFFBE4E4,
     .warningBackground = 0xFFFFF7E0
@@ -31,12 +31,12 @@ constexpr ZaloPalette kLightStandard{
 
 constexpr ZaloPalette kLightSoft{
     .accent = 0xFF0A64E8, .accentHover = 0xFF0047B0, .accentTonal = 0xFFE1EAF7, .accentTonalText = 0xFF0B4AA6,
-    .rail = 0xFF1E5CC0, .chat = 0xFFE8E1D5, .surface = 0xFFFFFDF9, .elevatedSurface = 0xFFFDFCF9, .card = 0xFFF7F3EC,
-    .text = 0xFF2A2621, .secondaryText = 0xFF665E53, .border = 0x1A3A2A10, .bubbleMine = 0xFFEAF2FE,
-    .bubbleTheir = 0xFFFBF9F5, .hover = 0x0F3A2A10, .selected = 0xFFDDE8F6, .pinned = 0xFFEDE8DF,
-    .inputFill = 0xFFE5DDD0, .inputFillHover = 0xFFDCD3C4, .controlFill = 0xFFECE5DA, .controlFillHover = 0xFFE1D9CC,
-    .controlBorder = 0x2E3A2A10, .mediaPlaceholder = 0xFFDFD7C8, .divider = 0x183A2A10, .placeholder = 0xFF5E564C,
-    .icon = 0xFF6A6257, .link = 0xFF0B4AA6, .focusRing = 0xFF0A64E8, .railHover = 0x26000000, .railSelected = 0x40000000,
+    .rail = 0xFF1E5CC0, .chat = 0xFFECE6DB, .surface = 0xFFFFFDF9, .elevatedSurface = 0xFFFDFCF9, .card = 0xFFF7F3EC,
+    .text = 0xFF312C27, .secondaryText = 0xFF6C655B, .border = 0x1A3A2A10, .bubbleMine = 0xFFEAF2FE,
+    .bubbleTheir = 0xFFFBF9F5, .hover = 0x0F3A2A10, .selected = 0xFFE6EEF9, .pinned = 0xFFF5F1EA,
+    .inputFill = 0xFFEFE9DF, .inputFillHover = 0xFFE8E0D4, .controlFill = 0xFFECE5DA, .controlFillHover = 0xFFE1D9CC,
+    .controlBorder = 0x2E3A2A10, .mediaPlaceholder = 0xFFDFD7C8, .divider = 0x183A2A10, .placeholder = 0xFF6C655B,
+    .icon = 0xFF8E867C, .link = 0xFF0B4AA6, .focusRing = 0xFF0A64E8, .railHover = 0x26000000, .railSelected = 0x40000000,
     .timestamp = 0x80000000, .uiAccent = 0xFF0A64E8, .activeness = 0xFF0A64E8, .uiLink = 0xFF0A5AD0,
     .reactionSurface = 0xFFFBF9F5, .inactiveSubtle = 0xFF827A6E, .inactiveDisabled = 0xFFDCD5C9, .activeDisabled = 0xFFB2CBEF,
     .dropOverlay = 0xFFEEF2F8, .badge = 0xFFB8261C, .success = 0xFF3A9E5A, .errorBackground = 0xFFF7E2DA,
@@ -59,13 +59,13 @@ constexpr ZaloPalette kLightHighContrast{
 
 constexpr ZaloPalette kLightAtmosphere{
     .accent = 0xFF0068FF, .accentHover = 0xFF0045AD, .accentTonal = 0xFFE5F1FF, .accentTonalText = 0xFF0045AD,
-    .rail = 0xFF005AE0, .chat = 0xFFD8DBE0, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
-    .text = 0xFF081B3A, .secondaryText = 0xFF465468, .border = 0x1A000000, .bubbleMine = 0xFFECF4FF,
-    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFD9E9FF, .pinned = 0xFFE2E5EA,
-    .inputFill = 0xFFDCE1E8, .inputFillHover = 0xFFD0D7E1, .controlFill = 0xFFEAEEF4, .controlFillHover = 0xFFDFE5EE,
-    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC0C6CE, .divider = 0x18000000, .placeholder = 0xFF465468,
-    .icon = 0xFF536278, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
-    .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0068FF,
+    .rail = 0xFF005AE0, .chat = 0xFFDDE0E5, .surface = 0xFFF8F9FB, .elevatedSurface = 0xFFFFFFFF, .card = 0xFFFFFFFF,
+    .text = 0xFF20252E, .secondaryText = 0xFF565D69, .border = 0x1A000000, .bubbleMine = 0xFFECF4FF,
+    .bubbleTheir = 0xFFFFFFFF, .hover = 0x0F000000, .selected = 0xFFE3EFFF, .pinned = 0xFFF0F2F5,
+    .inputFill = 0xFFEBEEF2, .inputFillHover = 0xFFE3E7EC, .controlFill = 0xFFEAEEF4, .controlFillHover = 0xFFDFE5EE,
+    .controlBorder = 0x2E000000, .mediaPlaceholder = 0xFFC0C6CE, .divider = 0x18000000, .placeholder = 0xFF565D69,
+    .icon = 0xFF808893, .link = 0xFF005AE0, .focusRing = 0xFF0068FF, .railHover = 0x26000000, .railSelected = 0x40000000,
+    .timestamp = 0x80000000, .uiAccent = 0xFF0068FF, .activeness = 0xFF0068FF, .uiLink = 0xFF0053D2,
     .reactionSurface = 0xFFFFFFFF, .inactiveSubtle = 0xFF737D8A, .inactiveDisabled = 0xFFDBDBDB, .activeDisabled = 0xFFADD1FF,
     .dropOverlay = 0xFFF0F7FF, .badge = 0xFFC31818, .success = 0xFF2B9A52, .errorBackground = 0xFFFBE4E4,
     .warningBackground = 0xFFFFF7E0
@@ -74,11 +74,11 @@ constexpr ZaloPalette kLightAtmosphere{
 constexpr ZaloPalette kDarkStandard{
     .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF00378A, .accentTonalText = 0xFF8FBFFF,
     .rail = 0xFF111317, .chat = 0xFF0E1115, .surface = 0xFF1F252C, .elevatedSurface = 0xFF2C323C, .card = 0xFF272D36,
-    .text = 0xFFDFE2E7, .secondaryText = 0xFF9FACBC, .border = 0x1AFFFFFF, .bubbleMine = 0xFF1F344D,
+    .text = 0xFFE8ECEF, .secondaryText = 0xFF929CA7, .border = 0x1AFFFFFF, .bubbleMine = 0xFF1F344D,
     .bubbleTheir = 0xFF272D36, .hover = 0x14FFFFFF, .selected = 0xFF1F344D, .pinned = 0xFF1A1F25,
     .inputFill = 0xFF0E1115, .inputFillHover = 0xFF1E232A, .controlFill = 0xFF1A1E24, .controlFillHover = 0xFF2C323C,
-    .controlBorder = 0x1AFFFFFF, .mediaPlaceholder = 0xFF242931, .divider = 0x1AFFFFFF, .placeholder = 0xFF909DAD,
-    .icon = 0xFF9FACBC, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
+    .controlBorder = 0x1AFFFFFF, .mediaPlaceholder = 0xFF242931, .divider = 0x1AFFFFFF, .placeholder = 0xFF929CA7,
+    .icon = 0xFF77818C, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
     .timestamp = 0x0DFFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
     .reactionSurface = 0xFF272D36, .inactiveSubtle = 0xFF6F7883, .inactiveDisabled = 0xFF333333, .activeDisabled = 0xFF00378A,
     .dropOverlay = 0xFF001029, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF3D1515,
@@ -88,11 +88,11 @@ constexpr ZaloPalette kDarkStandard{
 constexpr ZaloPalette kDarkBlack{
     .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF002C6E, .accentTonalText = 0xFF8FBFFF,
     .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF0E1014, .elevatedSurface = 0xFF1C2027, .card = 0xFF1A1E25,
-    .text = 0xFFE4E6EB, .secondaryText = 0xFF9AA4B1, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
+    .text = 0xFFDEE1E4, .secondaryText = 0xFF88909B, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
     .bubbleTheir = 0xFF1A1E25, .hover = 0x14FFFFFF, .selected = 0xFF10294A, .pinned = 0xFF171A1F,
     .inputFill = 0xFF000000, .inputFillHover = 0xFF1C2027, .controlFill = 0xFF050607, .controlFillHover = 0xFF1C2027,
-    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF13161B, .divider = 0x1AFFFFFF, .placeholder = 0xFF8D97A5,
-    .icon = 0xFF9AA4B1, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
+    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF13161B, .divider = 0x1AFFFFFF, .placeholder = 0xFF88909B,
+    .icon = 0xFF6E767F, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
     .timestamp = 0x14FFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
     .reactionSurface = 0xFF1A1E25, .inactiveSubtle = 0xFF6B7480, .inactiveDisabled = 0xFF2A2D31, .activeDisabled = 0xFF00306F,
     .dropOverlay = 0xFF000C20, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF2E0D0D,
@@ -116,11 +116,11 @@ constexpr ZaloPalette kDarkHighContrast{
 constexpr ZaloPalette kDarkMidnight{
     .accent = 0xFF2A6FE8, .accentHover = 0xFF5294FF, .accentTonal = 0xFF18365A, .accentTonalText = 0xFF9AC5FF,
     .rail = 0xFF0B121B, .chat = 0xFF0B1420, .surface = 0xFF1B2736, .elevatedSurface = 0xFF263340, .card = 0xFF233244,
-    .text = 0xFFF5F7FA, .secondaryText = 0xFFA0AFC1, .border = 0x1AFFFFFF, .bubbleMine = 0xFF21405E,
+    .text = 0xFFEAEFF3, .secondaryText = 0xFF9DAABB, .border = 0x1AFFFFFF, .bubbleMine = 0xFF21405E,
     .bubbleTheir = 0xFF233244, .hover = 0x14FFFFFF, .selected = 0xFF21405E, .pinned = 0xFF172230,
     .inputFill = 0xFF0B1420, .inputFillHover = 0xFF131D2B, .controlFill = 0xFF161F29, .controlFillHover = 0xFF283644,
-    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF202B36, .divider = 0x1AFFFFFF, .placeholder = 0xFF8FA1B4,
-    .icon = 0xFFA0AFC1, .link = 0xFF6BB1FF, .focusRing = 0xFF5294FF, .railHover = 0x1AFFFFFF, .railSelected = 0x14FFFFFF,
+    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF202B36, .divider = 0x1AFFFFFF, .placeholder = 0xFF9DAABB,
+    .icon = 0xFF7F8C9B, .link = 0xFF6BB1FF, .focusRing = 0xFF5294FF, .railHover = 0x1AFFFFFF, .railSelected = 0x14FFFFFF,
     .timestamp = 0x14FFFFFF, .uiAccent = 0xFF2F7BFF, .activeness = 0xFF6BB1FF, .uiLink = 0xFF6BB1FF,
     .reactionSurface = 0xFF233244, .inactiveSubtle = 0xFF6C7D90, .inactiveDisabled = 0xFF2A3644, .activeDisabled = 0xFF18365A,
     .dropOverlay = 0xFF0B1C33, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF3D1820,
@@ -719,7 +719,7 @@ QColor ThemeManager::computeTextColor() const {
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->text);
     const QColor fg = systemPaletteColor(QPalette::WindowText);
     const QColor surf = surfaceColor();
-    return ensureContrast(fg.isValid() ? fg : (m_isDarkMode ? QColor("#DFE2E7") : QColor("#081B3A")),
+    return ensureContrast(fg.isValid() ? fg : (m_isDarkMode ? QColor("#E8ECEF") : QColor("#21252E")),
                           surf, 4.5, m_isDarkMode);
 }
 
@@ -728,7 +728,7 @@ QColor ThemeManager::computeSecondaryTextColor() const {
     const QColor surf = surfaceColor();
     const QColor t = systemPaletteColor(QPalette::WindowText);
     const QColor c = t.isValid() ? QColor(t.red(), t.green(), t.blue(), 190)
-                                 : (m_isDarkMode ? QColor("#9FACBC") : QColor("#5A6981"));
+                                 : (m_isDarkMode ? QColor("#929CA7") : QColor("#5F6571"));
     return ensureContrast(c, surf, 4.5, m_isDarkMode);
 }
 
@@ -744,8 +744,7 @@ QColor ThemeManager::chatBubbleMine() const {
         if (!m_isDarkMode && m_themeMode == ZaloLight && m_lightVariant == LightAtmosphere) {
             return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), 24), QColor(Qt::white));
         }
-        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 75 : 42),
-                             m_isDarkMode ? chatBackgroundColor() : surfaceColor());
+        return m_isDarkMode ? readableAccentTint(75, chatBackgroundColor()) : readableAccentTint(42, surfaceColor());
     }
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->bubbleMine);
     QColor acc = accentColor();
@@ -774,8 +773,7 @@ QColor ThemeManager::hoverColor() const {
 
 QColor ThemeManager::selectedColor() const {
     if (hasCustomAccent()) {
-        const QColor acc = accentColor();
-        return compositeOver(QColor(acc.red(), acc.green(), acc.blue(), m_isDarkMode ? 64 : 38), surfaceColor());
+        return readableAccentTint(m_isDarkMode ? 64 : 38, surfaceColor());
     }
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->selected);
     QColor acc = accentColor();
@@ -784,7 +782,7 @@ QColor ThemeManager::selectedColor() const {
 
 QColor ThemeManager::pinnedColor() const {
     if (const ZaloPalette* p = zaloPalette()) return paletteTint(p->pinned, 0.06);
-    return compositeOver(m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 24), surfaceColor());
+    return compositeOver(m_isDarkMode ? QColor(0, 0, 0, 45) : QColor(0, 0, 0, 8), surfaceColor());
 }
 
 QColor ThemeManager::pinnedHoverColor() const {
@@ -808,15 +806,8 @@ QColor ThemeManager::pinBarColor() const {
         return QColor(shift(base.red()), shift(base.green()), shift(base.blue()));
     }
     const bool highContrast = m_lightVariant == LightHighContrast;
-    QColor chrome = chatChromeColor();
-    if (highContrast) {
-        const ZaloPalette* standard = paletteFor(ZaloLight, LightStandard);
-        const QColor surface = QColor::fromRgba(standard->surface);
-        const QColor chat = QColor::fromRgba(standard->chat);
-        chrome = QColor::fromRgbF((surface.redF() + chat.redF()) * 0.5, (surface.greenF() + chat.greenF()) * 0.5,
-                                  (surface.blueF() + chat.blueF()) * 0.5, 1.0);
-    }
-    const int offset = highContrast ? 11 : 7;
+    const QColor chrome = chatChromeColor();
+    const int offset = highContrast ? 11 : 3;
     const auto shift = [offset](int channel) { return std::max(0, channel - offset); };
     return QColor(shift(chrome.red()), shift(chrome.green()), shift(chrome.blue()));
 }
@@ -888,9 +879,23 @@ QColor ThemeManager::iconColor() const {
 }
 
 QColor ThemeManager::readableLinkColor(const QColor& base) const {
-    const QColor out = ensureContrast(base, surfaceColor(), 4.5, m_isDarkMode);
-    if (contrastRatio(out, cardBackgroundColor()) >= 4.5) return out;
-    return ensureContrast(out, cardBackgroundColor(), 4.5, m_isDarkMode);
+    QColor out = base;
+    for (const QColor& background : {surfaceColor(), cardBackgroundColor()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
+    if (m_themeMode == SystemTheme) return out;
+    for (const QColor& background : {selectedColor(), chatBackgroundColor()}) out = ensureContrast(out, background, 4.5, m_isDarkMode);
+    return out;
+}
+
+QColor ThemeManager::readableAccentTint(int alpha, const QColor& background) const {
+    QColor tint = accentColor();
+    const QColor faintInk = secondaryTextColor();
+    for (int a = alpha; a > 12; a -= 4) {
+        tint.setAlpha(a);
+        const QColor fill = compositeOver(tint, background);
+        if (contrastRatio(faintInk, fill) >= 4.5) return fill;
+    }
+    tint.setAlpha(12);
+    return compositeOver(tint, background);
 }
 
 QColor ThemeManager::systemLinkColor() const {
@@ -957,9 +962,29 @@ QColor ThemeManager::activenessColor() const {
 }
 
 QColor ThemeManager::uiLinkColor() const {
+    return memoColor(ColorToken::UiLink, &ThemeManager::computeUiLinkColor);
+}
+
+QColor ThemeManager::dangerTextColor() const {
+    return memoColor(ColorToken::DangerText, &ThemeManager::computeDangerTextColor);
+}
+
+QColor ThemeManager::successTextColor() const {
+    return memoColor(ColorToken::SuccessText, &ThemeManager::computeSuccessTextColor);
+}
+
+QColor ThemeManager::computeUiLinkColor() const {
     if (hasCustomAccent()) return linkColor();
     if (const ZaloPalette* p = zaloPalette()) return QColor::fromRgba(p->uiLink);
     return systemLinkColor();
+}
+
+QColor ThemeManager::computeDangerTextColor() const {
+    return readableLinkColor(badgeColor());
+}
+
+QColor ThemeManager::computeSuccessTextColor() const {
+    return readableLinkColor(successColor());
 }
 
 QColor ThemeManager::reactionSurfaceColor() const {

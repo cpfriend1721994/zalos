@@ -125,7 +125,7 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: slides.title
-                color: Theme.zaloBlue
+                color: Theme.linkColor
             }
 
             ZText {

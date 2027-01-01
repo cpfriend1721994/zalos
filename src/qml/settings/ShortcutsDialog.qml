@@ -12,7 +12,7 @@ ZModal {
     headerIcon: "keyboard"
     contentMargins: Theme.dp20
     closeButtonSize: Theme.dp32
-    closeIconColor: ThemeManager.textColor
+    closeIconColor: ThemeManager.secondaryTextColor
     objectName: "shortcutsDialog"
 
     property real rowWidthMax: 0

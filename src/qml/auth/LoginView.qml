@@ -54,7 +54,7 @@ Rectangle {
         readonly property bool current: I18n.currentLanguage === languageLink.code
         font.pixelSize: Theme.fontCaption
         font.weight: languageLink.current ? Font.DemiBold : Font.Normal
-        color: languageLink.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
+        color: languageLink.current ? Theme.linkColor : ThemeManager.secondaryTextColor
 
         MouseArea {
             anchors.fill: parent
@@ -108,7 +108,7 @@ Rectangle {
 
                         ZText {
                             text: "Zalos"
-                            color: Theme.zaloBlue
+                            color: Theme.linkColor
                             font.weight: Font.DemiBold
                             font.pixelSize: Theme.fontDisplay
                         }
@@ -278,7 +278,7 @@ Rectangle {
                                                     text: I18n.t("Mã QR đã hết hạn", "QR code expired")
                                                     font.pixelSize: Theme.fontCaption
                                                     font.weight: Font.DemiBold
-                                                    color: Theme.badgeRed
+                                                    color: Theme.dangerText
                                                 }
 
                                                 ZTile {
@@ -310,7 +310,7 @@ Rectangle {
                                       : I18n.t("Mã đã hết hạn, vui lòng bấm \"Lấy mã mới\"", "The code has expired. Please click \"Get new code\"")
                                 font.pixelSize: Theme.fontCaption
                                 font.weight: (ZaloClient.qrLogin.secondsRemaining <= 0) ? Font.DemiBold : Font.Normal
-                                color: ZaloClient.qrLogin.secondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.badgeRed
+                                color: ZaloClient.qrLogin.secondsRemaining > 0 ? ThemeManager.secondaryTextColor : Theme.dangerText
                             }
                         }
 
@@ -362,7 +362,6 @@ Rectangle {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 font.weight: Font.DemiBold
-                                color: Theme.zaloBlue
                                 text: I18n.t("Quay lại", "Go back")
                                 onClicked: ZaloClient.qrLogin.cancelScan()
                             }
@@ -430,7 +429,7 @@ Rectangle {
                       : I18n.t("Đang xác thực tài khoản...", "Verifying your account...")
                 font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold
-                color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.zaloBlueTonalText
+                color: ZaloClient.hasLoginError ? Theme.dangerText : Theme.zaloBlueTonalText
             }
         }
     }
