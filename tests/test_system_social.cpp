@@ -203,6 +203,43 @@ private slots:
         QCOMPARE(spy.count(), 1);
     }
 
+    void testMyQrEmbedsUserAvatarInCenter() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QImage avatar(128, 128, QImage::Format_ARGB32);
+        avatar.fill(QColor(0, 140, 220));
+        auto* qr = client.profile()->myQr();
+        qr->setCenterAvatar(avatar);
+        qr->setText(QStringLiteral("https://zalo.me/u-fixture"));
+
+        const QImage rendered = client.profile()->myQrImage();
+        QVERIFY(!rendered.isNull());
+        const QColor center = rendered.pixelColor(rendered.width() / 2, rendered.height() / 2);
+        QVERIFY2(center.blue() > center.red() + 100 && center.green() > center.red() + 60, qPrintable(center.name()));
+
+        QQmlApplicationEngine engine;
+        prepareEngine(engine);
+        engine.addImageProvider("qr", new Zalos::Core::Platform::QrImageProvider);
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        client.profile()->show(QStringLiteral("u-me"));
+        client.ui()->setShowUserProfileModal(true);
+        QQuickItem* qrBtn = nullptr;
+        QTRY_VERIFY((qrBtn = findVisible(window->contentItem(), QStringLiteral("myQrButton"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 400);
+        QVERIFY(QMetaObject::invokeMethod(qrBtn, "click"));
+        QTRY_VERIFY(findVisible(window->contentItem(), QStringLiteral("myQrImage")) != nullptr);
+        TestSupport::waitForUiSettled(window, 400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_my_profile_qr.png"));
+    }
+
     void testMuteControlRoutesReplayFlagToClient() {
         ZaloClient client;
         auto* session = client.apiClient()->session();

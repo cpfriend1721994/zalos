@@ -13,6 +13,7 @@ namespace {
 constexpr int kMaxVersion = 40;
 constexpr int kMaskCount = 8;
 constexpr int kFormatBitsEccM = 0;
+constexpr int kFormatBitsEccH = 2;
 constexpr int kReedSolomonPoly = 0x11D;
 constexpr int kFormatGenerator = 0x537;
 constexpr int kFormatMask = 0x5412;
@@ -28,8 +29,35 @@ constexpr std::array<uint8_t, 41> kBlockCount{
     10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31,
     33, 35, 37, 38, 40, 43, 45, 47, 49};
 
+constexpr std::array<uint8_t, 41> kEccPerBlockH{
+    0, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24,
+    30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    30, 30, 30, 30, 30, 30, 30, 30, 30};
+
+constexpr std::array<uint8_t, 41> kBlockCountH{
+    0, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18,
+    16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51,
+    54, 57, 60, 63, 66, 70, 74, 77, 81};
+
 static_assert(kEccPerBlock.size() == kMaxVersion + 1);
 static_assert(kBlockCount.size() == kMaxVersion + 1);
+static_assert(kEccPerBlockH.size() == kMaxVersion + 1);
+static_assert(kBlockCountH.size() == kMaxVersion + 1);
+
+int eccPerBlock(int version, Ecc ecc)
+{
+    return ecc == Ecc::High ? kEccPerBlockH[version] : kEccPerBlock[version];
+}
+
+int blockCountFor(int version, Ecc ecc)
+{
+    return ecc == Ecc::High ? kBlockCountH[version] : kBlockCount[version];
+}
+
+int formatBitsFor(Ecc ecc)
+{
+    return ecc == Ecc::High ? kFormatBitsEccH : kFormatBitsEccM;
+}
 
 int rawCodewords(int version)
 {
@@ -43,9 +71,9 @@ int rawCodewords(int version)
     return modules / 8;
 }
 
-int dataCodewords(int version)
+int dataCodewords(int version, Ecc ecc)
 {
-    return rawCodewords(version) - kBlockCount[version] * kEccPerBlock[version];
+    return rawCodewords(version) - blockCountFor(version, ecc) * eccPerBlock(version, ecc);
 }
 
 int countBits(int version)
@@ -98,19 +126,19 @@ void appendBits(std::vector<uint8_t>& bits, uint32_t value, int count)
         bits.push_back(static_cast<uint8_t>((value >> i) & 1U));
 }
 
-int selectVersion(size_t byteCount)
+int selectVersion(size_t byteCount, Ecc ecc)
 {
     for (int version = 1; version <= kMaxVersion; ++version) {
         const size_t used = 4 + static_cast<size_t>(countBits(version)) + 8 * byteCount;
-        if (used <= static_cast<size_t>(dataCodewords(version) * 8))
+        if (used <= static_cast<size_t>(dataCodewords(version, ecc) * 8))
             return version;
     }
     return 0;
 }
 
-std::vector<uint8_t> makeDataCodewords(const QByteArray& data, int version)
+std::vector<uint8_t> makeDataCodewords(const QByteArray& data, int version, Ecc ecc)
 {
-    const int capacityBits = dataCodewords(version) * 8;
+    const int capacityBits = dataCodewords(version, ecc) * 8;
     std::vector<uint8_t> bits;
     appendBits(bits, 0x4, 4);
     appendBits(bits, static_cast<uint32_t>(data.size()), countBits(version));
@@ -129,17 +157,17 @@ std::vector<uint8_t> makeDataCodewords(const QByteArray& data, int version)
         bytes.push_back(byte);
     }
     uint8_t pad = 0xEC;
-    while (static_cast<int>(bytes.size()) < dataCodewords(version)) {
+    while (static_cast<int>(bytes.size()) < dataCodewords(version, ecc)) {
         bytes.push_back(pad);
         pad = pad == 0xEC ? 0x11 : 0xEC;
     }
     return bytes;
 }
 
-std::vector<uint8_t> interleaveWithEcc(const std::vector<uint8_t>& data, int version)
+std::vector<uint8_t> interleaveWithEcc(const std::vector<uint8_t>& data, int version, Ecc ecc)
 {
-    const int blockCount = kBlockCount[version];
-    const int eccLen = kEccPerBlock[version];
+    const int blockCount = blockCountFor(version, ecc);
+    const int eccLen = eccPerBlock(version, ecc);
     const int raw = rawCodewords(version);
     const int shortLen = raw / blockCount;
     const int shortBlocks = blockCount - raw % blockCount;
@@ -218,9 +246,9 @@ std::vector<int> alignmentPositions(int version, int size)
     return positions;
 }
 
-void drawFormat(Grid& g, int mask)
+void drawFormat(Grid& g, int mask, Ecc ecc)
 {
-    const int data = (kFormatBitsEccM << 3) | mask;
+    const int data = (formatBitsFor(ecc) << 3) | mask;
     int rem = data;
     for (int i = 0; i < 10; ++i)
         rem = (rem << 1) ^ ((rem >> 9) * kFormatGenerator);
@@ -298,7 +326,7 @@ Grid makeFunctionGrid(int version)
         }
     }
 
-    drawFormat(g, 0);
+    drawFormat(g, 0, Ecc::Medium);
     drawVersion(g, version);
     return g;
 }
@@ -415,13 +443,13 @@ int penalty(const Grid& g)
 
 }
 
-std::optional<Matrix> encodeBytes(const QByteArray& data)
+std::optional<Matrix> encodeBytes(const QByteArray& data, Ecc ecc)
 {
-    const int version = selectVersion(static_cast<size_t>(data.size()));
+    const int version = selectVersion(static_cast<size_t>(data.size()), ecc);
     if (version == 0)
         return std::nullopt;
 
-    const auto codewords = interleaveWithEcc(makeDataCodewords(data, version), version);
+    const auto codewords = interleaveWithEcc(makeDataCodewords(data, version, ecc), version, ecc);
     Grid base = makeFunctionGrid(version);
     placeCodewords(base, codewords);
 
@@ -437,7 +465,7 @@ std::optional<Matrix> encodeBytes(const QByteArray& data)
                     candidate.dark[i] ^= 1;
             }
         }
-        drawFormat(candidate, mask);
+        drawFormat(candidate, mask, ecc);
         const int p = penalty(candidate);
         if (p < bestPenalty) {
             bestPenalty = p;

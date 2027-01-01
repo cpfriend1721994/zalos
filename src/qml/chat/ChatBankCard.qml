@@ -25,10 +25,11 @@ ColumnLayout {
     readonly property string headerLabel: bankCardBox.shortBankName !== ""
                                           ? bankCardBox.shortBankName
                                           : I18n.t("Thông tin chuyển khoản", "Bank transfer details")
-    readonly property real qrEdge: bankQr.size > 0 ? Math.min(Theme.dp(84), Math.max(Theme.dp64, detailsCol.implicitHeight)) : 0
+    readonly property real qrEdge: bankQr.size > 0 ? Math.min(Theme.dp(88), Math.max(Theme.dp(76), detailsCol.implicitHeight)) : 0
     implicitWidth: Math.max(Theme.dp(300),
                             (bankCardBox.qrEdge > 0 ? bankCardBox.qrEdge + Theme.dp10 : 0)
-                            + Math.max(Math.ceil(headerMetrics.advanceWidth),
+                            + Math.max(Math.ceil(headerMetrics.advanceWidth)
+                                       + (bankCardBox.binBank > 0 ? Math.ceil(binMetrics.advanceWidth) + Theme.dp14 : 0),
                                        Math.ceil(holderMetrics.advanceWidth),
                                        Math.ceil(accNumMetrics.advanceWidth) + Theme.dp34)
                             + Theme.dp8)
@@ -38,6 +39,12 @@ ColumnLayout {
         font.pixelSize: Theme.fontBody
         font.weight: Font.DemiBold
         text: bankCardBox.headerLabel
+    }
+    TextMetrics {
+        id: binMetrics
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontBadge
+        text: bankCardBox.binBank > 0 ? "BIN " + bankCardBox.binBank : ""
     }
     TextMetrics {
         id: holderMetrics
@@ -68,7 +75,7 @@ ColumnLayout {
             visible: bankQr.size > 0
             zoomable: true
             zoomCaption: I18n.t("Quét mã để chuyển khoản.", "Scan to transfer.")
-            Layout.alignment: Qt.AlignTop
+            Layout.alignment: Qt.AlignVCenter
             implicitWidth: bankCardBox.qrEdge
             qr: bankQr
         }
@@ -76,55 +83,49 @@ ColumnLayout {
         ColumnLayout {
             id: detailsCol
             Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
             spacing: 4
-
-            RowLayout {
-                Layout.fillWidth: true
-                Rectangle {
-                    visible: bankCardBox.binBank > 0
-                    radius: 4
-                    color: ThemeManager.hoverColor
-                    implicitWidth: binLbl.implicitWidth + 8
-                    implicitHeight: binLbl.implicitHeight + 4
-                    ZText {
-                        id: binLbl
-                        anchors.centerIn: parent
-                        text: "BIN " + bankCardBox.binBank
-                        font.pixelSize: Theme.fontBadge
-                        color: ThemeManager.secondaryTextColor
-                    }
-                }
-                Item {
-                    Layout.fillWidth: true
-                }
-                BankLogoImage {
-                    bin: bankCardBox.binBank
-                    logoHeight: Theme.dp18
-                    Layout.alignment: Qt.AlignRight | Qt.AlignTop
-                    HoverHandler {
-                        id: logoHover
-                    }
-                }
-            }
 
             RowLayout {
                 id: bankNameRow
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: Theme.dp6
                 ZText {
+                    id: bankNameLabel
+                    objectName: "bankCardName"
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.maximumWidth: bankNameLabel.implicitWidth
                     text: bankCardBox.headerLabel
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
                     elide: Text.ElideRight
                     font.weight: Font.DemiBold
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Rectangle {
+                    id: binBadge
+                    objectName: "bankCardBin"
+                    visible: bankCardBox.binBank > 0
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: Theme.dp4
+                    color: ThemeManager.hoverColor
+                    implicitWidth: binLbl.implicitWidth + Theme.dp8
+                    implicitHeight: binLbl.implicitHeight + Theme.dp4
+                    ZText {
+                        id: binLbl
+                        anchors.centerIn: binBadge
+                        text: "BIN " + bankCardBox.binBank
+                        font.pixelSize: Theme.fontBadge
+                        color: ThemeManager.secondaryTextColor
+                    }
                 }
                 HoverHandler {
                     id: bankNameHover
                 }
                 ZLazyTip {
                     host: bankNameRow
-                    shown: bankNameHover.hovered || logoHover.hovered
+                    shown: bankNameHover.hovered
                     openDelay: 350
                     text: bankCardBox.accHolder !== ""
                           ? (bankCardBox.fullBankName + " (" + bankCardBox.accHolder + ")")

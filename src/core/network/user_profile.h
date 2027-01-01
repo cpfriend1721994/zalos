@@ -164,6 +164,8 @@ private:
     void loadDetails(const QString& userId);
     void applyDetails(const QString& userId, const QJsonObject& p);
     void refreshMyAvatar(const QString& doneVi, const QString& doneEn);
+    void syncMyQrAvatar();
+    void fetchMyQrAvatar(const QString& url);
     void fetchMyQrImage(const QString& url);
 
     Hooks m_hooks;
@@ -177,6 +179,7 @@ private:
     QVariantList m_myAvatarHistory;
     Zalos::Core::Views::QrCodeView* m_myQr{nullptr};
     QNetworkAccessManager* m_qrNet{nullptr};
+    QString m_myQrAvatarUrl;
 };
 
 }

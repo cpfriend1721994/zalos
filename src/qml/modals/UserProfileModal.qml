@@ -598,8 +598,8 @@ Item {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.preferredWidth: Theme.dp(300)
                 Layout.preferredHeight: Theme.dp(300)
-                sourceSize.width: Theme.dp(300)
-                sourceSize.height: Theme.dp(300)
+                sourceSize.width: Math.ceil(Theme.dp(300) * Screen.devicePixelRatio)
+                sourceSize.height: Math.ceil(Theme.dp(300) * Screen.devicePixelRatio)
                 source: ZaloClient.profile.myQr.imageUrl
                 asynchronous: true
                 smooth: true

@@ -700,7 +700,7 @@ MessageRowItem {
                 active: msgRow.actionBarShown
                 y: msgRow.actionsTop
                 x: Math.max(8, Math.min(msgRow.width - width - 8,
-                                        msgRow.authorRight ? msgRow.contentBox.x - width - 8 : msgRow.contentBox.x + msgRow.contentBox.width + 8))
+                                        msgRow.authorRight ? msgRow.contentBox.x - width - Theme.dp6 : msgRow.contentBox.x + msgRow.contentBox.width + Theme.dp6))
                 sourceComponent: actionBarComponent
             }
             Loader {

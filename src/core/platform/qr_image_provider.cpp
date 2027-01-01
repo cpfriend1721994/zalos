@@ -17,6 +17,8 @@ struct QrEntry {
     int dim{0};
     QList<bool> modules;
     QrImageProvider::Style style{QrImageProvider::Style::Plain};
+    QImage badge;
+    QrImageProvider::BadgeShape badgeShape{QrImageProvider::BadgeShape::Pill};
     QImage raw;
 };
 
@@ -79,6 +81,31 @@ void drawBrandBadge(QPainter& p, qreal cell, int quiet, int dim) {
     p.drawText(QRectF(centre.x() - radius, centre.y() - radius, 2 * radius, 2 * radius), Qt::AlignCenter, text);
 }
 
+void drawCircularAvatarBadge(QPainter& p, const QImage& avatar, const QPointF& centre, qreal radius) {
+    if (avatar.isNull() || radius <= 0.0) return;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::white);
+    p.drawEllipse(centre, radius * 1.18, radius * 1.18);
+
+    const QRectF circleRect(centre.x() - radius, centre.y() - radius, 2.0 * radius, 2.0 * radius);
+    QPainterPath clip;
+    clip.addEllipse(circleRect);
+    p.setClipPath(clip);
+    const int targetSide = qMax(1, qRound(2.0 * radius));
+    const QImage scaled = avatar.scaled(targetSide, targetSide, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    const QRectF sourceRect((scaled.width() - targetSide) / 2.0, (scaled.height() - targetSide) / 2.0, targetSide, targetSide);
+    p.drawImage(circleRect, scaled, sourceRect);
+    p.setClipping(false);
+
+    p.setBrush(Qt::NoBrush);
+    p.setPen(QPen(QColor(0, 0, 0, 32), qMax(1.0, radius * 0.04)));
+    p.drawEllipse(circleRect);
+    p.restore();
+}
+
 QImage renderBrand(const QrEntry& entry, int pixels) {
     constexpr int quiet = 4;
     const int total = entry.dim + 2 * quiet;
@@ -99,7 +126,12 @@ QImage renderBrand(const QrEntry& entry, int pixels) {
     drawBrandFinder(p, cell, quiet, 0, 0);
     drawBrandFinder(p, cell, quiet, entry.dim - 7, 0);
     drawBrandFinder(p, cell, quiet, 0, entry.dim - 7);
-    drawBrandBadge(p, cell, quiet, entry.dim);
+    if (!entry.badge.isNull() && entry.badgeShape == QrImageProvider::BadgeShape::Circle) {
+        const QPointF centre((quiet + entry.dim / 2.0) * cell, (quiet + entry.dim / 2.0) * cell);
+        drawCircularAvatarBadge(p, entry.badge, centre, entry.dim * cell * 0.125);
+    } else {
+        drawBrandBadge(p, cell, quiet, entry.dim);
+    }
     p.end();
     return image;
 }
@@ -113,30 +145,111 @@ void drawZaloEye(QPainter& p, qreal cell, int quiet, int mx, int my) {
     drawRounded(p, QRectF(origin + QPointF(2 * cell, 2 * cell), QSizeF(3 * cell, 3 * cell)), radius * 0.45, blue);
 }
 
+QImage trimLogoMargins(const QImage& source) {
+    const QImage img = source.convertToFormat(QImage::Format_ARGB32);
+    int minX = img.width();
+    int minY = img.height();
+    int maxX = -1;
+    int maxY = -1;
+    for (int y = 0; y < img.height(); ++y) {
+        const auto* line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb px = line[x];
+            if (qAlpha(px) >= 20 && (qRed(px) < 245 || qGreen(px) < 245 || qBlue(px) < 245)) {
+                minX = qMin(minX, x);
+                minY = qMin(minY, y);
+                maxX = qMax(maxX, x);
+                maxY = qMax(maxY, y);
+            }
+        }
+    }
+    if (maxX < minX || maxY < minY) return source;
+    return img.copy(minX, minY, maxX - minX + 1, maxY - minY + 1);
+}
+
+void drawCenterBadge(QPainter& p, const QImage& badge, qreal cell, int quiet, int dim) {
+    if (badge.isNull()) return;
+    const QImage trimmed = trimLogoMargins(badge);
+    const qreal matrixSide = dim * cell;
+    const QPointF centre((quiet + dim / 2.0) * cell, (quiet + dim / 2.0) * cell);
+    const qreal maxW = matrixSide * 0.34;
+    const qreal maxH = matrixSide * 0.20;
+    const qreal minW = matrixSide * 0.20;
+    const qreal minH = matrixSide * 0.14;
+    const qreal padX = matrixSide * 0.025;
+    const qreal padY = matrixSide * 0.018;
+    const QSizeF logoSize = QSizeF(trimmed.size()).scaled(QSizeF(maxW - 2.0 * padX, maxH - 2.0 * padY), Qt::KeepAspectRatio);
+    const qreal pillW = qBound(minW, logoSize.width() + 2.0 * padX, maxW);
+    const qreal pillH = qBound(minH, logoSize.height() + 2.0 * padY, maxH);
+    const QRectF pillRect(centre.x() - pillW / 2.0, centre.y() - pillH / 2.0, pillW, pillH);
+    const qreal halo = qMax(1.5, cell * 0.65);
+
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::white);
+    p.drawRoundedRect(pillRect.adjusted(-halo, -halo, halo, halo), pillH * 0.28, pillH * 0.28, Qt::AbsoluteSize);
+    p.setPen(QPen(QColor(0, 0, 0, 32), qMax(1.0, matrixSide * 0.004)));
+    p.drawRoundedRect(pillRect, pillH * 0.22, pillH * 0.22, Qt::AbsoluteSize);
+    const QRectF logoRect(centre.x() - logoSize.width() / 2.0, centre.y() - logoSize.height() / 2.0,
+                          logoSize.width(), logoSize.height());
+    p.drawImage(logoRect, trimmed.scaled(QSize(qMax(1, qRound(logoSize.width() * 2.0)),
+                                               qMax(1, qRound(logoSize.height() * 2.0))),
+                                         Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    p.restore();
+}
+
 }
 
 QrImageProvider::QrImageProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
 
-QString QrImageProvider::publish(int dim, const QList<bool>& modules, Style style) {
+QString QrImageProvider::publish(int dim, const QList<bool>& modules, Style style, const QImage& badge, BadgeShape badgeShape) {
     if (dim <= 0 || modules.size() < qsizetype(dim) * dim) return {};
     QMutexLocker lock(&registryMutex());
     const QString key = QStringLiteral("qr%1").arg(++registryCounter());
-    registry().insert(key, QrEntry{dim, modules, style});
+    registry().insert(key, QrEntry{dim, modules, style, badge, badgeShape, {}});
     registryOrder().append(key);
     while (registryOrder().size() > kMaxEntries) registry().remove(registryOrder().takeFirst());
     return QStringLiteral("image://qr/%1").arg(key);
 }
 
-QString QrImageProvider::publishImage(const QImage& image) {
+QString QrImageProvider::publishImage(const QImage& image, const QImage& badge, BadgeShape badgeShape) {
     if (image.isNull()) return {};
     QMutexLocker lock(&registryMutex());
     const QString key = QStringLiteral("qr%1").arg(++registryCounter());
     QrEntry entry;
+    entry.badge = badge;
+    entry.badgeShape = badgeShape;
     entry.raw = image;
     registry().insert(key, entry);
     registryOrder().append(key);
     while (registryOrder().size() > kMaxEntries) registry().remove(registryOrder().takeFirst());
     return QStringLiteral("image://qr/%1").arg(key);
+}
+
+QImage QrImageProvider::initialsAvatar(const QString& name, const QColor& fill, int diameter) {
+    const int side = qMax(32, diameter);
+    QImage image(side, side, QImage::Format_ARGB32_Premultiplied);
+    image.fill(fill.isValid() ? fill : QColor(QStringLiteral("#1D4ED8")));
+    const QStringList parts = name.trimmed().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QString letters;
+    if (parts.size() >= 2) letters = parts.first().left(1) + parts.last().left(1);
+    else if (!parts.isEmpty()) letters = parts.first().left(2);
+    letters = letters.toUpper();
+    if (!letters.isEmpty()) {
+        QPainter p(&image);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setRenderHint(QPainter::TextAntialiasing, true);
+        QFont font;
+        font.setBold(true);
+        font.setPixelSize(qMax(12, qRound(side * 0.4)));
+        p.setFont(font);
+        p.setPen(Qt::white);
+        p.drawText(QRectF(0, 0, side, side), Qt::AlignCenter, letters);
+        p.end();
+    }
+    return image;
 }
 
 void QrImageProvider::clearRegistry() {
@@ -153,7 +266,14 @@ QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize
     }
     const int pixels = requestedSize.isValid() ? qMax(requestedSize.width(), requestedSize.height()) : kDefaultPixels;
     if (!entry.raw.isNull()) {
-        QImage scaled = entry.raw.scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QImage scaled = entry.raw.scaled(pixels, pixels, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                            .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (!entry.badge.isNull()) {
+            QPainter p(&scaled);
+            drawCircularAvatarBadge(p, entry.badge, QPointF(scaled.width() / 2.0, scaled.height() / 2.0),
+                                    qMin(scaled.width(), scaled.height()) * 0.115);
+            p.end();
+        }
         if (size) *size = scaled.size();
         return scaled;
     }
@@ -192,6 +312,14 @@ QImage QrImageProvider::requestImage(const QString& id, QSize* size, const QSize
                 if (!entry.modules.at(y * entry.dim + x)) continue;
                 p.fillRect(QRectF((x + quiet) * cell, (y + quiet) * cell, cell, cell), Qt::black);
             }
+        }
+    }
+    if (!entry.badge.isNull()) {
+        if (entry.badgeShape == BadgeShape::Circle) {
+            drawCircularAvatarBadge(p, entry.badge, QPointF((quiet + entry.dim / 2.0) * cell, (quiet + entry.dim / 2.0) * cell),
+                                    entry.dim * cell * 0.125);
+        } else {
+            drawCenterBadge(p, entry.badge, cell, quiet, entry.dim);
         }
     }
     p.end();

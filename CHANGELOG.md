@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Status Beside Your Profile Picture:** a profile's status now appears to the right of the avatar without a speech-bubble icon, centered beside the picture when short and growing downward from the top of the avatar when longer.
 - **Consistent Settings and Account Controls:** your name in the account menu uses the same bold text as "Công cụ zBusiness", "Lấy màu hệ thống" in Settings → "Giao diện" uses the same button style as "Đặt lại" under interface scale, "Đặt mã khóa" and "Đặt mã PIN" in Settings → "Bảo mật" use standard buttons, and the three link buttons at the bottom of Settings → "Về ứng dụng" use tinted accent buttons.
 - **Refined "Siêu tối" Dark Style:** the pitch-black dark style keeps its pure black rail and chat background while using smoother neutral obsidian shades for cards, inputs, pinned chats and search boxes, calmer tinted accents, and softer borders instead of harsh grey-blue blocks and stark outlines.
+- **Bank Logo Inside QR Code & BIN on the Right:** bank transfer QR codes now place the bank's logo in the center of the QR code (with higher error correction for reliable scanning), and the bank's BIN badge aligns at the far right of the bank name row on transfer cards and previews.
+- **Avatar Inside My Profile QR Code:** your profile QR code now shows your circular avatar (or initials if no photo is available) in the center.
+- **More Compact Message Hover Actions:** the reply, forward and more bar that appears when pointing at a message is now a smaller rounded pill matching the size of the quick-reaction emoji button.
 
 ### Removed
 

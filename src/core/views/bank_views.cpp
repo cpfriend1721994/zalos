@@ -5,8 +5,12 @@
 #include "network/qr_encoder.h"
 #include "platform/qr_image_provider.h"
 #include "network/vietqr.h"
+#include "network/zalo_client.h"
 
+#include <QFile>
+#include <QImage>
 #include <QRegularExpression>
+#include <QUrl>
 
 namespace Zalos::Core::Views {
 
@@ -15,21 +19,62 @@ namespace {
 constexpr int kMinAccountDigits = 6;
 constexpr int kMaxAccountDigits = 19;
 
+QImage loadBankLogo(int bin, QString* sourceKey) {
+    QString source;
+    if (Network::ZaloClient::s_instance && Network::ZaloClient::s_instance->bankDirectory()) {
+        source = Network::ZaloClient::s_instance->bankDirectory()->logoSource(bin);
+    } else if (bin > 0 && QFile::exists(QStringLiteral(":/Zalos/assets/banks/%1.png").arg(bin))) {
+        source = QStringLiteral("qrc:/Zalos/assets/banks/%1.png").arg(bin);
+    }
+    if (sourceKey) *sourceKey = source;
+    if (source.isEmpty()) return {};
+    if (source.startsWith(QLatin1String("qrc:/"))) return QImage(QStringLiteral(":/") + source.mid(5));
+    if (source.startsWith(QLatin1String("file:"))) return QImage(QUrl(source).toLocalFile());
+    return QImage(source);
+}
+
 }
 
 QrCodeView::QrCodeView(QObject* parent) : QObject(parent) {}
 
 void QrCodeView::setText(const QString& text) {
-    if (text == m_text) return;
+    if (text == m_text && m_rawImage.isNull()) return;
+    m_rawImage = QImage();
     m_text = text;
+    render();
+}
+
+void QrCodeView::configure(const QString& text, Network::QrEncoder::Ecc ecc, const QImage& badge, const QString& badgeKey) {
+    if (text == m_text && m_rawImage.isNull() && ecc == m_ecc && badgeKey == m_badgeKey && badge.isNull() == m_badge.isNull()
+        && m_badgeShape == Platform::QrImageProvider::BadgeShape::Pill) return;
+    m_rawImage = QImage();
+    m_text = text;
+    m_ecc = ecc;
+    m_badge = badge;
+    m_badgeKey = badgeKey;
+    m_badgeShape = Platform::QrImageProvider::BadgeShape::Pill;
     render();
 }
 
 void QrCodeView::setImage(const QImage& image) {
     m_text.clear();
     m_size = 0;
-    m_imageUrl = Platform::QrImageProvider::publishImage(image);
+    m_rawImage = image;
+    m_imageUrl = image.isNull() ? QString() : Platform::QrImageProvider::publishImage(image, m_badge, m_badgeShape);
     emit changed();
+}
+
+void QrCodeView::setCenterAvatar(const QImage& avatar) {
+    m_badge = avatar;
+    m_badgeKey.clear();
+    m_badgeShape = Platform::QrImageProvider::BadgeShape::Circle;
+    m_ecc = avatar.isNull() ? Network::QrEncoder::Ecc::Medium : Network::QrEncoder::Ecc::High;
+    if (!m_rawImage.isNull()) {
+        m_imageUrl = Platform::QrImageProvider::publishImage(m_rawImage, m_badge, m_badgeShape);
+        emit changed();
+    } else if (!m_text.isEmpty()) {
+        render();
+    }
 }
 
 void QrCodeView::setBrandStyle() {
@@ -42,18 +87,23 @@ void QrCodeView::render() {
     m_size = 0;
     m_imageUrl.clear();
     if (!m_text.isEmpty()) {
-        if (const auto qr = Network::QrEncoder::encodeBytes(m_text.toUtf8())) {
+        if (const auto qr = Network::QrEncoder::encodeBytes(m_text.toUtf8(), m_ecc)) {
             m_size = qr->size;
             QList<bool> modules;
             modules.reserve(static_cast<qsizetype>(qr->modules.size()));
             for (uint8_t module : qr->modules) modules.append(module != 0);
-            m_imageUrl = Platform::QrImageProvider::publish(m_size, modules, m_style);
+            m_imageUrl = Platform::QrImageProvider::publish(m_size, modules, m_style, m_badge, m_badgeShape);
         }
     }
     emit changed();
 }
 
-BankQrView::BankQrView(QObject* parent) : QrCodeView(parent) {}
+BankQrView::BankQrView(QObject* parent) : QrCodeView(parent) {
+    if (Network::ZaloClient::s_instance && Network::ZaloClient::s_instance->bankDirectory()) {
+        connect(Network::ZaloClient::s_instance->bankDirectory(), &Network::BankDirectory::changed,
+                this, &BankQrView::refresh);
+    }
+}
 
 void BankQrView::setBin(int bin) {
     m_bin = bin;
@@ -72,10 +122,13 @@ void BankQrView::setHolder(const QString& holder) {
 
 void BankQrView::refresh() {
     if (m_bin <= 0 || m_account.isEmpty()) {
-        setText(QString());
+        configure(QString(), Network::QrEncoder::Ecc::Medium, QImage(), QString());
         return;
     }
-    setText(Network::VietQr::buildBankPayload(m_bin, m_account, m_holder, 0, QString()));
+    QString logoKey;
+    const QImage logo = loadBankLogo(m_bin, &logoKey);
+    const auto ecc = logo.isNull() ? Network::QrEncoder::Ecc::Medium : Network::QrEncoder::Ecc::High;
+    configure(Network::VietQr::buildBankPayload(m_bin, m_account, m_holder, 0, QString()), ecc, logo, logoKey);
 }
 
 BankRowView::BankRowView(QObject* parent) : QObject(parent) {}

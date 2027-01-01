@@ -93,12 +93,38 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                ZText {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: form.draft.bin > 0 ? form.draft.bankName
-                                               : I18n.t("Chưa chọn ngân hàng", "No bank selected")
-                    elide: Text.ElideRight
-                    font.weight: Font.DemiBold
+                    spacing: Theme.dp6
+                    ZText {
+                        id: previewBankName
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: previewBankName.implicitWidth
+                        text: form.draft.bin > 0 ? form.draft.bankName
+                                                   : I18n.t("Chưa chọn ngân hàng", "No bank selected")
+                        elide: Text.ElideRight
+                        font.weight: Font.DemiBold
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    Rectangle {
+                        id: previewBinBadge
+                        visible: form.draft.bin > 0
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: Theme.dp4
+                        color: ThemeManager.hoverColor
+                        implicitWidth: previewBinLbl.implicitWidth + Theme.dp8
+                        implicitHeight: previewBinLbl.implicitHeight + Theme.dp4
+                        ZText {
+                            id: previewBinLbl
+                            anchors.centerIn: previewBinBadge
+                            text: "BIN " + form.draft.bin
+                            font.pixelSize: Theme.fontBadge
+                            color: ThemeManager.secondaryTextColor
+                        }
+                    }
                 }
                 ZText {
                     Layout.fillWidth: true

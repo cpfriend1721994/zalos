@@ -903,6 +903,65 @@ private slots:
                     0, {}, Zalos::Core::Platform::QrImageProvider::Style::Plain).isEmpty());
     }
 
+    void testQrImageProviderDrawsCenteredBadge() {
+        constexpr int dim = 29;
+        QList<bool> modules(dim * dim, false);
+        for (int y = 0; y < 7; ++y) {
+            for (int x = 0; x < 7; ++x) modules[y * dim + x] = true;
+        }
+        for (int y = 10; y < 19; ++y) {
+            for (int x = 10; x < 19; ++x) modules[y * dim + x] = true;
+        }
+        QImage badge(48, 24, QImage::Format_ARGB32);
+        badge.fill(QColor(0, 150, 60));
+        const QString url = Zalos::Core::Platform::QrImageProvider::publish(
+            dim, modules, Zalos::Core::Platform::QrImageProvider::Style::Plain, badge);
+        Zalos::Core::Platform::QrImageProvider provider;
+        QSize size;
+        const QImage image = provider.requestImage(url.mid(QStringLiteral("image://qr/").size()), &size, QSize(300, 300));
+        QCOMPARE(image.size(), QSize(300, 300));
+        const QColor center = image.pixelColor(150, 150);
+        QVERIFY2(center.green() > center.red() + 40 && center.green() > center.blue() + 20, qPrintable(center.name()));
+        const qreal cell = 300.0 / (dim + 4);
+        QCOMPARE(image.pixelColor(int((2 + 3.5) * cell), int((2 + 3.5) * cell)), QColor(Qt::black));
+        Zalos::Core::Platform::QrImageProvider::clearRegistry();
+    }
+
+    void testQrImageProviderDrawsCircularAvatarBadge() {
+        constexpr int dim = 29;
+        QList<bool> modules(dim * dim, false);
+        for (int i = 0; i < dim * dim; i += 2) modules[i] = true;
+        QImage avatar(128, 128, QImage::Format_ARGB32);
+        avatar.fill(QColor(220, 40, 40));
+        Zalos::Core::Platform::QrImageProvider provider;
+
+        const QString brandUrl = Zalos::Core::Platform::QrImageProvider::publish(
+            dim, modules, Zalos::Core::Platform::QrImageProvider::Style::ZaloBrand,
+            avatar, Zalos::Core::Platform::QrImageProvider::BadgeShape::Circle);
+        QSize size;
+        const QImage brandImage = provider.requestImage(brandUrl.mid(QStringLiteral("image://qr/").size()), &size, QSize(300, 300));
+        const QColor brandCenter = brandImage.pixelColor(150, 150);
+        QVERIFY2(brandCenter.red() > brandCenter.green() + 100, qPrintable(brandCenter.name()));
+        const qreal cell = 300.0 / (dim + 8);
+        const qreal radius = dim * cell * 0.125;
+        const QColor halo = brandImage.pixelColor(150, int(150 - radius * 1.1));
+        QCOMPARE(halo, QColor(Qt::white));
+
+        QImage rawQr(300, 300, QImage::Format_ARGB32);
+        rawQr.fill(Qt::white);
+        const QString rawUrl = Zalos::Core::Platform::QrImageProvider::publishImage(
+            rawQr, avatar, Zalos::Core::Platform::QrImageProvider::BadgeShape::Circle);
+        const QImage rawImage = provider.requestImage(rawUrl.mid(QStringLiteral("image://qr/").size()), &size, QSize(300, 300));
+        const QColor rawCenter = rawImage.pixelColor(150, 150);
+        QVERIFY2(rawCenter.red() > rawCenter.green() + 100, qPrintable(rawCenter.name()));
+
+        const QImage initials = Zalos::Core::Platform::QrImageProvider::initialsAvatar(
+            QStringLiteral("Fixture User"), QColor(30, 120, 200), 128);
+        QCOMPARE(initials.size(), QSize(128, 128));
+        QVERIFY(initials.pixelColor(4, 4).blue() > initials.pixelColor(4, 4).red() + 100);
+        Zalos::Core::Platform::QrImageProvider::clearRegistry();
+    }
+
     void testNoMultimediaBackendDegradesHonestly() {
         qputenv("ZALOS_NO_MULTIMEDIA", "1");
         QVERIFY(!Zalos::Core::Platform::MultimediaSupport::available());

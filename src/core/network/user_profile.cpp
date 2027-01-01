@@ -4,7 +4,9 @@
 #include "fs/file_utils.h"
 #include "guarded_network_access_manager.h"
 #include "media/media_utils.h"
+#include "platform/avatar_image_provider.h"
 #include "platform/qr_image_provider.h"
+#include "platform/theme_manager.h"
 #include "safe_network_access_manager.h"
 #include "views/bank_views.h"
 #include "profile_json.h"
@@ -14,6 +16,7 @@
 #include <QDate>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QImage>
 #include <QJsonArray>
@@ -56,7 +59,11 @@ void UserProfile::reset() {
     m_relatedGroups.clear();
     m_feedBlockedIds.clear();
     m_myAvatarHistory.clear();
-    if (m_myQr) m_myQr->setImage(QImage());
+    m_myQrAvatarUrl.clear();
+    if (m_myQr) {
+        m_myQr->setCenterAvatar(QImage());
+        m_myQr->setImage(QImage());
+    }
     emit changed();
     emit myAvatarHistoryChanged();
 }
@@ -116,12 +123,14 @@ void UserProfile::setMine(const QJsonObject& profile) {
     m_mine.phoneNumber = me.phone;
     m_mine.isFriend = false;
     m_mine.isBlocked = false;
+    if (m_myQr) syncMyQrAvatar();
 }
 
 void UserProfile::syncMine() {
     const Account me = m_hooks.account();
     m_mine.displayName = me.name;
     m_mine.avatar = me.avatar;
+    if (m_myQr) syncMyQrAvatar();
 }
 
 void UserProfile::setFriend(const QString& uid, bool on) {
@@ -473,11 +482,83 @@ Views::QrCodeView* UserProfile::myQr() {
     return m_myQr;
 }
 
+void UserProfile::syncMyQrAvatar() {
+    if (!m_myQr) return;
+    const Account me = m_hooks.account ? m_hooks.account() : Account{};
+    const QString uid = !m_mine.userId.isEmpty() ? m_mine.userId : me.uid;
+    const QString name = !m_mine.displayName.isEmpty() ? m_mine.displayName : me.name;
+    const QString avatarUrl = !m_mine.avatar.isEmpty() ? m_mine.avatar : me.avatar;
+
+    QImage avatar;
+    if (!avatarUrl.isEmpty()) {
+        if (avatarUrl.startsWith(QLatin1String("file:"))) {
+            avatar = QImage(QUrl(avatarUrl).toLocalFile());
+        } else if (QFile::exists(avatarUrl)) {
+            avatar = QImage(avatarUrl);
+        } else if (UrlPolicy::isWebUrl(QUrl(avatarUrl))) {
+            const QString local = Platform::AvatarImageProvider::resolveLocalMedia(avatarUrl);
+            if (!local.isEmpty()) avatar = QImage(local);
+            if (avatar.isNull()) {
+                const QString cached = QDir(Platform::AvatarImageProvider::cacheDirectory())
+                                           .filePath(Platform::AvatarImageProvider::cacheKey(QUrl(avatarUrl)));
+                if (QFile::exists(cached)) avatar = QImage(cached);
+            }
+        }
+    }
+    if (!avatar.isNull()) {
+        m_myQrAvatarUrl = avatarUrl;
+        m_myQr->setCenterAvatar(avatar);
+        return;
+    }
+
+    const QColor fill = Platform::ThemeManager::s_instance ? Platform::ThemeManager::s_instance->avatarFillColor(uid)
+                                                           : QColor(QStringLiteral("#1D4ED8"));
+    m_myQr->setCenterAvatar(Platform::QrImageProvider::initialsAvatar(name, fill));
+    if (UrlPolicy::isWebUrl(QUrl(avatarUrl)) && m_myQrAvatarUrl != avatarUrl) {
+        m_myQrAvatarUrl = avatarUrl;
+        fetchMyQrAvatar(avatarUrl);
+    }
+}
+
+void UserProfile::fetchMyQrAvatar(const QString& url) {
+    constexpr qint64 kMaxAvatarBytes = 2LL * 1024 * 1024;
+    const QUrl target = UrlPolicy::upgradeToHttps(QUrl(url));
+    if (!UrlPolicy::isWebUrl(target)) return;
+    if (!m_qrNet) m_qrNet = new SafeNetworkAccessManager(this);
+    QPointer<UserProfile> self(this);
+    const auto onReply = whileCurrent([this, url, kMaxAvatarBytes](QNetworkReply* reply) {
+        reply->deleteLater();
+        if (!m_myQr || m_myQrAvatarUrl != url) return;
+        const QByteArray bytes = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
+        QImage image;
+        if (!bytes.isEmpty() && bytes.size() <= kMaxAvatarBytes && Media::MediaUtils::isAllowedImageBytes(bytes))
+            image.loadFromData(bytes);
+        if (!image.isNull()) m_myQr->setCenterAvatar(image);
+    });
+    startGuardedGet(
+        [self](const QUrl& next) -> QNetworkReply* {
+            if (!self || !self->m_qrNet) return nullptr;
+            QNetworkRequest request(next);
+            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+            request.setTransferTimeout(10000);
+            return self->m_qrNet->get(request);
+        },
+        target, 0,
+        [onReply, kMaxAvatarBytes](QNetworkReply* reply) {
+            connect(reply, &QNetworkReply::readyRead, reply, [reply, kMaxAvatarBytes]() {
+                if (reply->bytesAvailable() > kMaxAvatarBytes) reply->abort();
+            });
+            connect(reply, &QNetworkReply::finished, reply, [onReply, reply]() { onReply(reply); });
+        },
+        [](const QString&, QNetworkReply::NetworkError) {});
+}
+
 void UserProfile::loadMyQr() {
     ZaloSession* s = session();
     const QString uid = m_hooks.account ? m_hooks.account().uid : QString();
     if (!s || uid.isEmpty()) return;
     myQr();
+    syncMyQrAvatar();
     s->fetchUserQr({uid}, whileCurrent([this, uid](bool ok, const QJsonValue& data, const QString&, int) {
         if (!m_myQr) return;
         const QString value = ok ? data.toObject().value(uid).toString() : QString();

@@ -15,10 +15,11 @@ Rectangle {
     radius: Theme.dp4
 
     Image {
-        anchors.fill: parent
+        id: qrImage
+        anchors.fill: root
         anchors.margins: Theme.dp4
-        sourceSize.width: width > 0 ? width : Theme.dp96
-        sourceSize.height: height > 0 ? height : Theme.dp96
+        sourceSize.width: Math.ceil((qrImage.width > 0 ? qrImage.width : Theme.dp96) * Screen.devicePixelRatio)
+        sourceSize.height: Math.ceil((qrImage.height > 0 ? qrImage.height : Theme.dp96) * Screen.devicePixelRatio)
         source: root.imageUrl
         asynchronous: true
         smooth: false

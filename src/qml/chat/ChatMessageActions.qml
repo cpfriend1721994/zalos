@@ -12,16 +12,16 @@ Rectangle {
     signal forwardRequested()
     signal menuRequested(Item anchor, real x, real y)
 
-    width: actionRow.implicitWidth + Theme.dp8
-    height: Theme.dp28
-    radius: Theme.dp6
+    width: actionRow.implicitWidth + Theme.dp4
+    height: Theme.dp(22)
+    radius: root.height / 2
     color: Theme.reactionBackground
     border.color: ThemeManager.borderColor
     border.width: 1
     Row {
         id: actionRow
-        anchors.centerIn: parent
-        spacing: Theme.dp2
+        anchors.centerIn: root
+        spacing: Theme.dp(1)
         ListModel {
             id: actionModel
             ListElement { icon: "reply"; vi: "Trả lời"; en: "Reply"; act: "reply" }
@@ -37,14 +37,19 @@ Rectangle {
                 required property string en
                 required property string act
                 visible: actionBtn.act === "more" || (actionBtn.act === "reply" ? root.canReply : root.canForward)
-                width: Theme.dp26
-                height: Theme.dp24
-                radius: Theme.dp4
-                color: actMouse.containsMouse ? ThemeManager.hoverColor : ThemeManager.hoverClearColor
-                ZIcon { anchors.centerIn: parent; name: actionBtn.icon; size: 16; color: ThemeManager.secondaryTextColor }
+                width: Theme.dp(20)
+                height: Theme.dp(18)
+                radius: actionBtn.height / 2
+                color: actMouse.containsMouse ? ThemeManager.inputFillHoverColor : ThemeManager.hoverClearColor
+                ZIcon {
+                    anchors.centerIn: actionBtn
+                    name: actionBtn.icon
+                    size: 13
+                    color: actMouse.containsMouse ? ThemeManager.textColor : ThemeManager.secondaryTextColor
+                }
                 MouseArea {
                     id: actMouse
-                    anchors.fill: parent
+                    anchors.fill: actionBtn
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: function(mouse: MouseEvent): void {

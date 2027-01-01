@@ -10,6 +10,7 @@
 
 #include "network/bank_catalog.h"
 #include "network/bank_directory.h"
+#include "network/qr_encoder.h"
 
 Q_MOC_INCLUDE("network/bank_accounts.h")
 
@@ -31,9 +32,13 @@ public:
     QString imageUrl() const { return m_imageUrl; }
     void setBrandStyle();
     void setImage(const QImage& image);
+    void setCenterAvatar(const QImage& avatar);
 
 signals:
     void changed();
+
+protected:
+    void configure(const QString& text, Network::QrEncoder::Ecc ecc, const QImage& badge, const QString& badgeKey);
 
 private:
     void render();
@@ -41,6 +46,11 @@ private:
     int m_size{0};
     QString m_imageUrl;
     Platform::QrImageProvider::Style m_style{Platform::QrImageProvider::Style::Plain};
+    Platform::QrImageProvider::BadgeShape m_badgeShape{Platform::QrImageProvider::BadgeShape::Pill};
+    Network::QrEncoder::Ecc m_ecc{Network::QrEncoder::Ecc::Medium};
+    QImage m_badge;
+    QString m_badgeKey;
+    QImage m_rawImage;
 };
 
 class BankQrView : public QrCodeView {

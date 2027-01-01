@@ -238,19 +238,40 @@ ZModal {
                 Layout.fillWidth: true
                 spacing: Theme.dp10
 
-                BankLogo {
-                    bin: root.qrBin
-                    shortName: root.qrBankName
-                    size: Theme.dp30
-                }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.dp(1)
-                    ZText {
+                    spacing: Theme.dp(2)
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: root.qrHolder !== "" ? (root.qrBankName + " (" + root.qrHolder + ")") : root.qrBankName
-                        elide: Text.ElideRight
-                        font.weight: Font.DemiBold
+                        spacing: Theme.dp6
+                        ZText {
+                            id: popupBankName
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            Layout.maximumWidth: popupBankName.implicitWidth
+                            text: root.qrHolder !== "" ? (root.qrBankName + " (" + root.qrHolder + ")") : root.qrBankName
+                            elide: Text.ElideRight
+                            font.weight: Font.DemiBold
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                        Rectangle {
+                            id: popupBinBadge
+                            visible: root.qrBin > 0
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: Theme.dp4
+                            color: ThemeManager.hoverColor
+                            implicitWidth: popupBinLbl.implicitWidth + Theme.dp8
+                            implicitHeight: popupBinLbl.implicitHeight + Theme.dp4
+                            ZText {
+                                id: popupBinLbl
+                                anchors.centerIn: popupBinBadge
+                                text: "BIN " + root.qrBin
+                                font.pixelSize: Theme.fontBadge
+                                color: ThemeManager.secondaryTextColor
+                            }
+                        }
                     }
                     RowLayout {
                         spacing: Theme.dp4

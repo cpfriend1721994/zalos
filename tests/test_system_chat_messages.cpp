@@ -669,6 +669,92 @@ Window {
         client.ui()->closeBankAccounts();
     }
 
+    void testBankCardShowsBinBesideNameAndLogoInsideQr() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        ConversationItem conv;
+        conv.id = QStringLiteral("u-bank-ui");
+        conv.name = QStringLiteral("Fixture Bank Peer");
+        client.conversationModel()->setConversations({conv});
+        client.selectConversation(QStringLiteral("u-bank-ui"), QStringLiteral("Fixture Bank Peer"), QString());
+
+        Zalos::Core::Models::MessageItem card;
+        card.id = QStringLiteral("99820");
+        card.cliMsgId = QStringLiteral("99820");
+        card.ts = QDateTime::currentMSecsSinceEpoch();
+        card.isMine = false;
+        card.setMessageType(MessageType::Bankcard);
+        card.text = QStringLiteral("Vietcombank · 0123456789");
+        card.setExtra({{"binBank", 970436},
+                       {"bankName", QStringLiteral("Vietcombank")},
+                       {"accountNumber", QStringLiteral("0123456789")},
+                       {"accountHolder", QStringLiteral("NGUYEN VAN A")},
+                       {"desc", QStringLiteral("NGUYEN VAN A")}});
+        client.messageModel()->mergeMessages(QStringLiteral("u-bank-ui"), {card});
+
+        QQmlApplicationEngine engine;
+        prepareEngine(engine);
+        engine.addImageProvider("qr", new Zalos::Core::Platform::QrImageProvider);
+        loadMainWindow(engine);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window != nullptr);
+        window->resize(1040, 680);
+        TestSupport::waitForUiSettled(window, 800);
+
+        QQuickItem* nameItem = nullptr;
+        QQuickItem* binItem = nullptr;
+        QQuickItem* qrItem = nullptr;
+        QTRY_VERIFY((nameItem = findVisible(window->contentItem(), QStringLiteral("bankCardName"))) != nullptr);
+        QTRY_VERIFY((binItem = findVisible(window->contentItem(), QStringLiteral("bankCardBin"))) != nullptr);
+        QTRY_VERIFY((qrItem = findVisible(window->contentItem(), QStringLiteral("bankCardQr"))) != nullptr);
+        TestSupport::waitForUiSettled(window, 400);
+
+        const qreal nameRight = nameItem->mapToScene(QPointF(nameItem->width(), 0)).x();
+        const qreal binLeft = binItem->mapToScene(QPointF(0, 0)).x();
+        const qreal binRight = binItem->mapToScene(QPointF(binItem->width(), 0)).x();
+        const QQuickItem* nameRow = binItem->parentItem();
+        QVERIFY(nameRow != nullptr);
+        const qreal rowRight = nameRow->mapToScene(QPointF(nameRow->width(), 0)).x();
+        const qreal nameCenterY = nameItem->mapToScene(QPointF(0, nameItem->height() / 2.0)).y();
+        const qreal binCenterY = binItem->mapToScene(QPointF(0, binItem->height() / 2.0)).y();
+        QVERIFY2(binLeft >= nameRight - 1.0,
+                 qPrintable(QStringLiteral("nameRight=%1 binLeft=%2").arg(nameRight).arg(binLeft)));
+        QVERIFY2(qAbs(rowRight - binRight) <= 2.0,
+                 qPrintable(QStringLiteral("rowRight=%1 binRight=%2").arg(rowRight).arg(binRight)));
+        QVERIFY2(qAbs(binCenterY - nameCenterY) <= 4.0,
+                 qPrintable(QStringLiteral("nameY=%1 binY=%2").arg(nameCenterY).arg(binCenterY)));
+
+        const QString qrUrl = qrItem->property("imageUrl").toString();
+        QVERIFY(qrUrl.startsWith(QStringLiteral("image://qr/")));
+        Zalos::Core::Platform::QrImageProvider provider;
+        QSize qrSize;
+        const QImage qrImage = provider.requestImage(qrUrl.mid(QStringLiteral("image://qr/").size()), &qrSize, QSize(300, 300));
+        bool foundGreen = false;
+        for (int y = 120; y <= 180 && !foundGreen; ++y) {
+            for (int x = 100; x <= 200; ++x) {
+                const QColor px = qrImage.pixelColor(x, y);
+                if (px.green() > px.red() + 15) {
+                    foundGreen = true;
+                    break;
+                }
+            }
+        }
+        QVERIFY2(foundGreen, "Expected Vietcombank green logo pixels inside the centered QR badge");
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_bank_card.png"));
+
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          qrItem->mapToScene(QPointF(qrItem->width() / 2.0, qrItem->height() / 2.0)).toPoint());
+        QTest::qWait(150);
+        TestSupport::waitForUiSettled(window, 400);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_bank_card_qr_popup.png"));
+        QTest::keyClick(window, Qt::Key_Escape);
+    }
+
     void testMessageTranslationFlow() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatTranslationBlock|ChatMessageMenu|ChatMessageRow|bound component")));
         TestSupport::LoopbackApi api([](const auto&) {
@@ -3345,6 +3431,8 @@ Window {
         QQuickItem* actions = named(first, QStringLiteral("messageActions"));
         const QRectF bubble = first->mapRectToScene(first->property("bubbleBox").toRectF());
         QVERIFY(actions->mapToScene(QPointF()).x() >= bubble.right());
+        QVERIFY2(actions->height() <= 24.0, qPrintable(QString::number(actions->height())));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_message_hover_actions.png"));
         QTest::mouseMove(window, spot(rowOf(78004), "textBox", QPointF(10, 8)));
         QTRY_VERIFY(named(first, QStringLiteral("messageActions")) == nullptr);
         QTRY_VERIFY(named(rowOf(78004), QStringLiteral("messageActions")) != nullptr);
