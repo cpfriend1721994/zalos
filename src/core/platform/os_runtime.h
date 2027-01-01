@@ -16,8 +16,6 @@ void installGracefulQuitOnTerm(QCoreApplication* app, const std::function<void()
 bool hasInputMethodService(const QString& key);
 void scanRunningInputMethods(bool& fcitxRunning, bool& ibusRunning);
 QStringList sessionBusOwnedNames();
-bool isAppImageRuntime();
-void detachFromTerminalIfNeeded();
 void markColdAnonymousMappings();
 int discardWaylandBufferPages();
 quint64 releaseRelocationPages();

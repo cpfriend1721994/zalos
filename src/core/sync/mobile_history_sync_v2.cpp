@@ -816,8 +816,7 @@ void MobileHistorySync::handleV2Control(const QString& act, const QJsonObject& d
         int partitions{0};
     };
 
-    V2BatchScan scanV2Batch(V2BatchStream& stream, const QString& ownGlobalId) {
-        Q_UNUSED(ownGlobalId);
+    V2BatchScan scanV2Batch(V2BatchStream& stream) {
         V2BatchScan scan;
         if (!stream.indexFrames()) return scan;
         stream.scanAll(&scan.ids, &scan.metaConversations, &scan.rows, &scan.partitions);
@@ -1215,11 +1214,10 @@ void MobileHistorySync::startV2Parse() {
                                                         m_v2Phase == V2Phase::Conversation);
     m_v2Parsing = true;
     const quint64 gen = m_generation;
-    const QString ownGlobalId = m_v2OwnGlobalId;
     const QPointer<MobileHistorySync> self(this);
-    QThreadPool::globalInstance()->start([self, gen, stream, ownGlobalId]() {
+    QThreadPool::globalInstance()->start([self, gen, stream]() {
         const Zalos::Core::ThreadHeapRelease heapRelease;
-        auto scan = std::make_shared<V2BatchScan>(scanV2Batch(*stream, ownGlobalId));
+        auto scan = std::make_shared<V2BatchScan>(scanV2Batch(*stream));
         QMetaObject::invokeMethod(QCoreApplication::instance(), [self, gen, stream, scan]() {
             if (!self || gen != self->m_generation || !self->m_v2Active) return;
             self->m_v2Parsing = false;

@@ -34,7 +34,6 @@
 #include <QUrlQuery>
 #include <QtEndian>
 #include <QCryptographicHash>
-#include <QRegularExpression>
 
 #include <memory>
 

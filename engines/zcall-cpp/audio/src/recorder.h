@@ -22,7 +22,7 @@ public:
 private:
     void openFile();
     void closeFile();
-    void writeHeader(bool final);
+    void writeHeader();
     void writeFrame(const std::vector<int16_t>& pcm);
 
     mutable std::mutex m_mutex;

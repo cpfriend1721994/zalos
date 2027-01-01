@@ -158,11 +158,6 @@ void Playout::report() {
     logLine("playout: " + pyDict(items) + " buffer ms " + pyIntDict(buffers()));
 }
 
-bool Playout::waitStop(double seconds) {
-    std::unique_lock<std::mutex> lock(m_stopMutex);
-    return m_stopCv.wait_for(lock, std::chrono::duration<double>(seconds), [this] { return m_stop.load(); });
-}
-
 void Playout::clockLoop() {
     const bool paced = m_sink->paced();
     double nxt = monoSeconds();

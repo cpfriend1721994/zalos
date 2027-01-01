@@ -51,7 +51,6 @@ public:
     int minTarget() const { return m_minTarget; }
     int maxTarget() const { return m_maxTarget; }
     bool stopped() const { return m_stop.load(); }
-    bool waitStop(double seconds);
 
     struct DiagPeriod {
         std::optional<double> devMin, devMax;

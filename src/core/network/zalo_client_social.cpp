@@ -961,16 +961,6 @@ void ZaloClient::startCallWithUser(const QString& userId, const QString& name, c
     }
 }
 
-void ZaloClient::startGroupCall(bool isVideo) {
-    if (m_currentConvId.isEmpty() || !currentConversationIsGroup()) return;
-    if (!callsReady()) return;
-    const QVariantList members = groupMembers(m_currentConvId);
-    const auto conv = m_conversationModel->conversation(m_currentConvId);
-    const QString groupAvatar = m_currentConvAvatar.isEmpty() ? conv.avatarUrl : m_currentConvAvatar;
-    m_calls->startGroupCall(m_currentConvId, m_currentConvName, groupAvatar, members, isVideo,
-                            m_conversationModel->memberAvatars(m_currentConvId), conv.memberCount);
-}
-
 void ZaloClient::startGroupCallWith(const QString& groupId, const QStringList& memberIds) {
     if (groupId.isEmpty() || groupId != m_currentConvId || !currentConversationIsGroup() || memberIds.isEmpty()) return;
     if (!callsReady()) return;

@@ -20,12 +20,6 @@ QStringList sessionBusOwnedNames() {
     return {};
 }
 
-bool isAppImageRuntime() {
-    return false;
-}
-
-void detachFromTerminalIfNeeded() {}
-
 void markColdAnonymousMappings() {}
 
 int discardWaylandBufferPages() {

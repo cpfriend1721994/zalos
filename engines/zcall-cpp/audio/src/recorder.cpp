@@ -70,20 +70,19 @@ void Recorder::openFile() {
     m_framesSinceHeader = 0;
     m_playedSinceMic = 0;
     m_played.clear();
-    writeHeader(false);
+    writeHeader();
     logLine("record: started " + m_path);
 }
 
 void Recorder::closeFile() {
-    writeHeader(true);
+    writeHeader();
     std::fclose(m_file);
     m_file = nullptr;
     m_played.clear();
     logLine("record: saved " + m_path + " (" + std::to_string(m_dataBytes / (2 * kRate)) + " s)");
 }
 
-void Recorder::writeHeader(bool final) {
-    (void)final;
+void Recorder::writeHeader() {
     std::fseek(m_file, 0, SEEK_SET);
     std::fwrite("RIFF", 1, 4, m_file);
     putLe32(m_file, 36 + m_dataBytes);
@@ -136,7 +135,7 @@ void Recorder::writeFrame(const std::vector<int16_t>& pcm) {
     m_dataBytes += static_cast<uint32_t>(pcm.size()) * 2;
     if (++m_framesSinceHeader >= kHeaderEveryFrames) {
         m_framesSinceHeader = 0;
-        writeHeader(false);
+        writeHeader();
     }
 }
 

@@ -154,12 +154,6 @@ QStringList sessionBusOwnedNames() {
     return names;
 }
 
-bool isAppImageRuntime() {
-    return qEnvironmentVariableIsSet("APPIMAGE") && qEnvironmentVariableIsSet("APPDIR");
-}
-
-void detachFromTerminalIfNeeded() {}
-
 void markColdAnonymousMappings() {
     constexpr int kMadvCold = 20;
     std::ifstream maps("/proc/self/maps");

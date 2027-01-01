@@ -378,7 +378,6 @@ public:
     Q_INVOKABLE void startVoiceCall();
     Q_INVOKABLE void startVideoCall();
     Q_INVOKABLE void startCallWithUser(const QString& userId, const QString& name, const QString& avatar, bool isVideo);
-    void startGroupCall(bool isVideo = false);
     Q_INVOKABLE void startGroupCallWith(const QString& groupId, const QStringList& memberIds);
     Q_INVOKABLE void openGroupCallInvite();
     Q_INVOKABLE QVariantList groupCallCandidates(const QString& groupId);
