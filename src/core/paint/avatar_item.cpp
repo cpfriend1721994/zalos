@@ -1,6 +1,7 @@
 #include "avatar_item.h"
 
 #include "base/image_failures.h"
+#include "base/text_fold.h"
 #include "platform/avatar_image_provider.h"
 #include "platform/text_utils.h"
 #include "platform/theme_manager.h"
@@ -688,7 +689,7 @@ void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
             ScenePaint::addIcon(root, window(), QStringLiteral("user"), Qt::white,
                                 QRectF(ScenePaint::centered(box, QSizeF(side, side)), QSizeF(side, side)), dpr);
         } else {
-            const ScenePaint::TextLine line(textUtils().avatarInitials(member.name).left(1),
+            const ScenePaint::TextLine line(firstGrapheme(textUtils().avatarInitials(member.name)),
                                             ScenePaint::uiFont(qMax(7, int(cell * 0.45)), QFont::DemiBold));
             ScenePaint::addCenteredText(root, window(), line, box, Qt::white);
         }

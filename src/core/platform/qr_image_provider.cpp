@@ -1,5 +1,7 @@
 #include "qr_image_provider.h"
 
+#include "base/text_fold.h"
+
 #include <QFont>
 #include <QFontMetricsF>
 #include <QHash>
@@ -234,9 +236,11 @@ QImage QrImageProvider::initialsAvatar(const QString& name, const QColor& fill, 
     image.fill(fill.isValid() ? fill : QColor(QStringLiteral("#1D4ED8")));
     const QStringList parts = name.trimmed().split(QLatin1Char(' '), Qt::SkipEmptyParts);
     QString letters;
-    if (parts.size() >= 2) letters = parts.first().left(1) + parts.last().left(1);
-    else if (!parts.isEmpty()) letters = parts.first().left(2);
-    letters = letters.toUpper();
+    if (!parts.isEmpty()) {
+        letters = firstGrapheme(parts.first());
+        letters += firstGrapheme(parts.size() > 1 ? parts.last() : parts.first().sliced(letters.size()));
+        letters = letters.toUpper();
+    }
     if (!letters.isEmpty()) {
         QPainter p(&image);
         p.setRenderHint(QPainter::Antialiasing, true);

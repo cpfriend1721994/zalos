@@ -4,6 +4,7 @@
 #include <QString>
 #include <QStringList>
 #include <QStringView>
+#include <QTextBoundaryFinder>
 #include <QVector>
 
 namespace Zalos::Core {
@@ -38,6 +39,12 @@ inline QString leftWhole(const QString& text, qsizetype maxChars) {
     qsizetype cut = maxChars;
     if (text.at(cut - 1).isHighSurrogate() && text.at(cut).isLowSurrogate()) --cut;
     return text.first(cut);
+}
+
+inline QString firstGrapheme(const QString& text) {
+    if (text.size() < 2) return text;
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
+    return text.first(finder.toNextBoundary());
 }
 
 inline QString foldForSearch(const QString& text) {

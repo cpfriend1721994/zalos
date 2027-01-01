@@ -302,28 +302,10 @@ bool TextUtils::isPlaceholderName(const QString& text) const {
 }
 
 QString TextUtils::avatarInitials(const QString& text) const {
-    const QString clean = text.trimmed();
-    QString first;
-    QString lead;
-    int words = 0;
-    bool inWord = false;
-    for (qsizetype i = 0; i < clean.size(); ++i) {
-        const QChar ch = clean.at(i);
-        if (ch.isSpace()) {
-            inWord = false;
-        } else if (!inWord) {
-            inWord = true;
-            ++words;
-            const qsizetype len = ch.isHighSurrogate() && i + 1 < clean.size() && clean.at(i + 1).isLowSurrogate() ? 2 : 1;
-            const QString grapheme = clean.mid(i, len);
-            if (words == 1) first = grapheme;
-            lead = grapheme;
-            if (len == 2) ++i;
-        }
-    }
-    if (words == 0) return {};
-    if (words == 1) return first.toUpper();
-    return (first + lead).toUpper();
+    const QStringList words = text.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (words.isEmpty()) return {};
+    const QString first = firstGrapheme(words.first());
+    return (words.size() == 1 ? first : first + firstGrapheme(words.last())).toUpper();
 }
 
 QString TextUtils::mediaSourceUrl(const QVariant& url) const {

@@ -68,6 +68,7 @@
 #include "platform/leftover_mounts.h"
 #include "platform/input_activity.h"
 #include "base/memory_tuning.h"
+#include "base/text_fold.h"
 #include "platform/shortcut_map.h"
 #include "views/bank_views.h"
 #include "views/annotation_canvas_item.h"
@@ -960,6 +961,54 @@ private slots:
         QCOMPARE(initials.size(), QSize(128, 128));
         QVERIFY(initials.pixelColor(4, 4).blue() > initials.pixelColor(4, 4).red() + 100);
         Zalos::Core::Platform::QrImageProvider::clearRegistry();
+    }
+
+    void testInitialsKeepWholeCharacters() {
+        const QString flower = QStringLiteral("🌸");
+        const QString flag = QStringLiteral("🇻🇳");
+        const QString family = QStringLiteral("👨\u200D👩\u200D👧");
+        const QString name = QStringLiteral("Đức Anh");
+        const QString accented = QStringLiteral("Ánh Ức");
+        const auto split = [](const QString& text) { return text.normalized(QString::NormalizationForm_D); };
+        const auto joined = [](const QString& text) { return text.normalized(QString::NormalizationForm_C); };
+
+        QCOMPARE(firstGrapheme(QString()), QString());
+        QCOMPARE(firstGrapheme(QStringLiteral("L")), QStringLiteral("L"));
+        QCOMPARE(firstGrapheme(QStringLiteral("Lan")), QStringLiteral("L"));
+        QCOMPARE(firstGrapheme(flower + QStringLiteral("Lan")), flower);
+        QCOMPARE(firstGrapheme(flag + flag), flag);
+        QCOMPARE(firstGrapheme(family + QStringLiteral("A")), family);
+        QCOMPARE(joined(firstGrapheme(split(accented))), QStringLiteral("Á"));
+
+        TextUtils utils;
+        const QList<std::pair<QString, QString>> initials{
+            {QString(), QString()},
+            {QStringLiteral("  \t "), QString()},
+            {QStringLiteral("lan"), QStringLiteral("L")},
+            {QStringLiteral(" Fixture  Middle user "), QStringLiteral("FU")},
+            {name, QStringLiteral("ĐA")},
+            {split(name), QStringLiteral("ĐA")},
+            {accented, QStringLiteral("ÁỨ")},
+            {split(accented), QStringLiteral("ÁỨ")},
+            {flower + QStringLiteral(" Lan"), flower + QLatin1Char('L')},
+            {QStringLiteral("Lan ") + flower, QLatin1Char('L') + flower},
+            {flag + QStringLiteral(" An"), flag + QLatin1Char('A')},
+            {family, family},
+        };
+        for (const auto& [text, letters] : initials) QCOMPARE(joined(utils.avatarInitials(text)), letters);
+
+        const auto badge = [](const QString& text) { return QrImageProvider::initialsAvatar(text, QColor(30, 120, 200), 128); };
+        const QImage blank = badge(QString());
+        QCOMPARE(badge(QStringLiteral("   ")), blank);
+        QVERIFY(badge(QStringLiteral("Lan")) != blank);
+        QCOMPARE(badge(QStringLiteral("Lan")), badge(QStringLiteral("La")));
+        QVERIFY(badge(QStringLiteral("Lan")) != badge(QStringLiteral("L")));
+        QCOMPARE(badge(name), badge(QStringLiteral("ĐA")));
+        QCOMPARE(badge(split(name)), badge(QStringLiteral("ĐA")));
+        QCOMPARE(badge(flower + QStringLiteral(" Lan")), badge(flower + QLatin1Char('L')));
+        QCOMPARE(badge(QStringLiteral("Lan ") + flower), badge(QLatin1Char('L') + flower));
+        QCOMPARE(badge(flag + QStringLiteral(" An")), badge(flag + QLatin1Char('A')));
+        QCOMPARE(badge(family + QStringLiteral(" An")), badge(family + QLatin1Char('A')));
     }
 
     void testNoMultimediaBackendDegradesHonestly() {
