@@ -12,6 +12,10 @@
 #include <QTextBlock>
 #include <QTextDocument>
 #include <QTextList>
+#include <QGuiApplication>
+#include <QScopeGuard>
+#include <QWindow>
+#include "core/platform/app_lock.h"
 #include "core/network/reaction_board.h"
 #include "core/network/read_state.h"
 #include "core/network/held_notices.h"
@@ -719,6 +723,80 @@ private slots:
         emit session->messagesReceived(QJsonArray{incoming("5103")}, false, false);
         QTRY_COMPARE(unread(), 0);
         QCOMPARE(client.readState()->pointOf(QStringLiteral("u-view")), 5103ULL);
+    }
+
+    void testLockedAppIsNotViewing() {
+        const QString open = QStringLiteral("u-lock-a");
+        const QString tapped = QStringLiteral("u-lock-b");
+        const QString openKey = QStringLiteral("thread:") + open;
+        const QString reactionKey = QStringLiteral("reaction:") + open + QStringLiteral(":5201");
+        ZaloClient client;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        auto* session = client.apiClient()->session();
+        auto* lock = client.appLock();
+        auto* desktop = client.notificationsForTesting();
+        const auto receive = [session](const QString& from, const char* id) {
+            emit session->messagesReceived(QJsonArray{QJsonObject{
+                {"msgId", id}, {"cliMsgId", id}, {"uidFrom", from}, {"idTo", "u-me"}, {"msgType", "webchat"},
+                {"content", QStringLiteral("Fixture text")},
+                {"ts", QString::number(1700000000000LL + QByteArray(id).toLongLong())}}}, false, false);
+        };
+        const auto unread = [&client](const QString& id) { return client.conversationModel()->conversation(id).unreadCount; };
+        const auto react = [&]() {
+            emit client.reactionBoard()->arrived(open, QStringLiteral("5201"), open, QStringLiteral("/-heart"));
+        };
+
+        receive(open, "5201");
+        client.selectConversation(open, QStringLiteral("Fixture Open"), QString());
+        QTRY_COMPARE(unread(open), 0);
+
+        QWindow window;
+        window.show();
+        window.requestActivate();
+        QTRY_COMPARE(QGuiApplication::focusWindow(), &window);
+        QVERIFY(lock->setPasscode(QString(), QStringLiteral("4321")));
+        const auto clearPasscode = qScopeGuard([lock]() { lock->removePasscode(QStringLiteral("4321")); });
+        const int shownBefore = desktop->shownForTesting(openKey);
+        receive(open, "5202");
+        react();
+        QCOMPARE(unread(open), 0);
+        QCOMPARE(client.readState()->pointOf(open), 5202ULL);
+        QTest::qWait(50);
+        QCOMPARE(desktop->shownForTesting(openKey), shownBefore);
+        QCOMPARE(desktop->shownForTesting(reactionKey), 0);
+
+        lock->lock();
+        QVERIFY(!client.windowViewingForTesting());
+        client.setWindowViewing(true);
+        QVERIFY(!client.windowViewingForTesting());
+        receive(open, "5203");
+        react();
+        QCOMPARE(unread(open), 1);
+        QCOMPARE(client.readState()->pointOf(open), 5202ULL);
+        QTRY_COMPARE(desktop->shownForTesting(openKey), shownBefore + 1);
+        QCOMPARE(desktop->shownForTesting(reactionKey), 1);
+
+        QVERIFY(lock->unlock(QStringLiteral("4321")));
+        QVERIFY(client.windowViewingForTesting());
+        QCOMPARE(unread(open), 0);
+        QCOMPARE(client.readState()->pointOf(open), 5203ULL);
+
+        lock->lock();
+        receive(open, "5204");
+        receive(tapped, "5205");
+        QSignalSpy raised(&client, &ZaloClient::windowActivationRequested);
+        desktop->registerForTesting(QStringLiteral("thread:") + tapped, 91);
+        desktop->invokeForTesting(91, QStringLiteral("default"));
+        QCOMPARE(raised.count(), 1);
+        QCOMPARE(client.currentConversationId(), open);
+        QCOMPARE(unread(tapped), 1);
+
+        QVERIFY(lock->unlock(QStringLiteral("4321")));
+        QCOMPARE(client.currentConversationId(), tapped);
+        QTRY_COMPARE(unread(tapped), 0);
+        QCOMPARE(unread(open), 1);
+        QCOMPARE(client.readState()->pointOf(open), 5203ULL);
     }
 
     void testReadStateEmptiesOnLogoutAndIgnoresLateReplies() {

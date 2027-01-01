@@ -709,10 +709,21 @@ void ZaloClient::setWindowVisible(bool visible) {
 }
 
 void ZaloClient::setWindowViewing(bool viewing) {
+    m_windowActive = viewing;
+    syncViewing();
+}
+
+void ZaloClient::syncViewing() {
+    const bool viewing = m_windowActive && !m_appLock->locked();
     if (m_windowViewing == viewing) return;
     m_windowViewing = viewing;
     m_presence->updateOwnStatus();
-    if (viewing) restoreLastChat();
+    const QString shown = m_currentConvId;
+    if (viewing) {
+        openFromNotification(std::exchange(m_openAfterUnlock, QString()));
+        restoreLastChat();
+    }
+    if (shown != m_currentConvId) return;
     if (!viewing || !m_isLoggedIn || m_currentConvId.isEmpty()) return;
     if (m_readState->isMarkedUnread(m_currentConvId)) return;
     if (m_conversationModel->conversation(m_currentConvId).unreadCount > 0) m_conversationActions->markThreadsRead({m_currentConvId});

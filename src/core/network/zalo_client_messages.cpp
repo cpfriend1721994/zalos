@@ -280,10 +280,9 @@ void ZaloClient::queueNotice(IncomingBatch& batch, const QString& threadId, cons
         return;
     }
     if (m_conversationActions->isThreadMuted(threadId)) return;
-    const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
     const bool ringing = m_calls && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
     const NoticePlan plan = noticePlan({m_settings->notifyWhileOpen(), m_settings->notifySound(), m_settings->notifyNewMessage()},
-                                       {threadId == m_currentConvId, app && app->focusWindow(), ringing});
+                                       {threadId == m_currentConvId, windowInUse(), ringing});
     if (plan.sound) batch.playSound = true;
     if (plan.popup) {
         batch.notices.insert(threadId, noticeFor(item, m_groups.value(threadId).name, batch.isGroup, resolvedSenderName(item), preview));

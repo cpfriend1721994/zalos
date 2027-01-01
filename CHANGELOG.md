@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **No "Seen" While Zalos Is Locked:** if Zalos locked itself with a chat still open, new messages in that chat were marked as seen, were not counted as unread and showed no notification. They now stay unread and notify you as usual, without showing who wrote or what, until you unlock.
+- **Notifications Wait for the Passcode:** clicking a notification while Zalos is locked opened the chat behind the lock screen and marked it as seen. The chat now opens after you unlock.
 - **Chats Can Be Removed From a Label:** unticking a chat in "Hội thoại trong thẻ" and saving said the label was updated, but the chat stayed in it. It is now removed.
 - **Group Actions Stay With Their Group:** if another chat opened while Zalos was asking you to confirm disbanding or leaving a group, or removing or blocking a member, the action could go to the chat that had just opened. It now always applies to the group you started from.
 - **Formatting Buttons Show What Is On:** the bold, italic, underline and strikethrough buttons above the message box now light up when the selected text already has that style.

@@ -43,6 +43,7 @@
   <releases>
     <release version="1.8.4" date="2027-01-01">
       <description>
+        <p>Messages that arrive while Zalos is locked stay unread and notify you, instead of being marked as seen.</p>
         <p>Unticking a chat in a label and saving now removes it from that label.</p>
         <p>Confirming a group action always applies to the group you started from, even if another chat opens meanwhile.</p>
         <p>Videos, video calls, lists and switching between light and dark do less repeated work.</p>

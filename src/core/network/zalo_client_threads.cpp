@@ -234,45 +234,38 @@ void ZaloClient::onNotificationAction(const QString& key, const QString& action,
         if (action != QLatin1String("decline")) emit windowActivationRequested(activationToken);
         return;
     }
-    if (key.startsWith(QLatin1String("reaction:"))) {
-        const QString rest = key.mid(9);
-        const int split = rest.lastIndexOf(QLatin1Char(':'));
-        if (split <= 0) return;
-        const QString convId = rest.left(split);
-        const QString msgId = rest.mid(split + 1);
-        if (m_currentNavigationTab != QLatin1String("messages")) setCurrentNavigationTab(QStringLiteral("messages"));
-        openConversationById(convId);
-        emit windowActivationRequested(activationToken);
-        QPointer<ZaloClient> self(this);
-        QTimer::singleShot(300, this, [self, convId, msgId]() {
-            if (self && self->m_currentConvId == convId) emit self->reactionJumpRequested(msgId);
-        });
-        return;
-    }
-    if (key.startsWith(QLatin1String("friend_request:"))) {
-        const QString uid = key.mid(15);
-        if (action == QLatin1String("accept") && !locked && !uid.isEmpty()) {
-            m_friendRequests->accept(uid);
-        }
-        openFriendRequests();
-        emit windowActivationRequested(activationToken);
-        return;
-    }
-    if (key.startsWith(QLatin1String("system:"))) {
-        emit windowActivationRequested(activationToken);
-        return;
-    }
-    if (!key.startsWith(QLatin1String("thread:"))) return;
-    const QString convId = key.mid(7);
-    if (action == QLatin1String("mark-read")) {
+    if (key.startsWith(QLatin1String("thread:")) && action == QLatin1String("mark-read")) {
         if (locked) return;
-        m_conversationActions->markThreadsRead({convId});
+        m_conversationActions->markThreadsRead({key.mid(7)});
         m_notifications->close(key);
         return;
     }
+    if (key.startsWith(QLatin1String("friend_request:")) && action == QLatin1String("accept") && !locked) {
+        const QString uid = key.mid(15);
+        if (!uid.isEmpty()) m_friendRequests->accept(uid);
+    }
+    if (!locked) openFromNotification(key);
+    else if (!key.startsWith(QLatin1String("system:"))) m_openAfterUnlock = key;
+    emit windowActivationRequested(activationToken);
+}
+
+void ZaloClient::openFromNotification(const QString& key) {
+    if (key.startsWith(QLatin1String("friend_request:"))) {
+        openFriendRequests();
+        return;
+    }
+    const bool reaction = key.startsWith(QLatin1String("reaction:"));
+    if (!reaction && !key.startsWith(QLatin1String("thread:"))) return;
+    const QString target = key.mid(key.indexOf(QLatin1Char(':')) + 1);
+    const qsizetype split = reaction ? target.lastIndexOf(QLatin1Char(':')) : target.size();
+    if (split <= 0) return;
+    const QString convId = target.left(split);
     if (m_currentNavigationTab != QLatin1String("messages")) setCurrentNavigationTab(QStringLiteral("messages"));
     openConversationById(convId);
-    emit windowActivationRequested(activationToken);
+    if (!reaction) return;
+    QTimer::singleShot(300, this, [this, convId, msgId = target.mid(split + 1)]() {
+        if (m_currentConvId == convId) emit reactionJumpRequested(msgId);
+    });
 }
 
 void ZaloClient::sendVoiceMessage(const QString& convId, const QString& filePath, int durationMs) {

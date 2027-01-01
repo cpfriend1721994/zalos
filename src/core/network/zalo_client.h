@@ -804,6 +804,9 @@ private:
 
     void rememberLastChat(const QString& id);
     void restoreLastChat();
+    void syncViewing();
+    bool windowInUse() const;
+    void openFromNotification(const QString& key);
     void notifyIncomingCallDbus(const QString& callerName);
     void showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message);
     void saveSession();
@@ -1045,6 +1048,7 @@ private:
     void wireSuggestions();
     quint64 m_localSeq{0};
     bool m_windowVisible{true};
+    bool m_windowActive{true};
     bool m_windowViewing{true};
     Platform::SoundEngine* m_sound{nullptr};
     RepeatGate m_reactionSounds{10000};

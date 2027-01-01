@@ -273,13 +273,15 @@ QString ZaloClient::messageSnippet(const QString& convId, const QString& msgId) 
     return m_offlineStore ? leftWhole(m_offlineStore->messageText(msgId).simplified(), 80) : QString();
 }
 
+bool ZaloClient::windowInUse() const {
+    const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
+    return app && app->focusWindow() && !m_appLock->locked();
+}
+
 void ZaloClient::showReactionNotification(const QString& convId, const QString& msgId, const QString& uid,
                                           const QString& icon) {
     if (!m_settings->notifyReactions() || convId.isEmpty() || m_conversationActions->isThreadMuted(convId) || m_hiddenChats->contains(convId)) return;
-    const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
-    const bool focused = app && app->focusWindow();
-    const bool activeHere = focused && convId == m_currentConvId;
-    if (activeHere) return;
+    if (convId == m_currentConvId && windowInUse()) return;
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
     if (m_settings->notifySound() && !callRinging
@@ -774,8 +776,7 @@ void ZaloClient::hideConversation(const QString& id, bool hide) {
 void ZaloClient::showFriendRequestNotification(const QString& uid, const QString& name, const QString& avatar, const QString& message) {
     if (!m_isLoggedIn || !m_settings->notifyFriendRequests()) return;
 
-    const auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance());
-    const bool focused = app && app->focusWindow();
+    const bool focused = windowInUse();
     const bool callRinging = m_calls
         && (m_calls->phase() == QLatin1String("incoming") || m_calls->phase() == QLatin1String("outgoing"));
     if (m_settings->notifySound() && !focused && !callRinging && m_sound) {

@@ -149,6 +149,7 @@ struct AccountState {
     QString m_userAvatar{""};
     QString m_loginStatusMessage;
     QString m_currentConvId{""};
+    QString m_openAfterUnlock;
     QString m_lastChatId;
     QString m_currentConvName;
     QString m_currentConvAvatar;

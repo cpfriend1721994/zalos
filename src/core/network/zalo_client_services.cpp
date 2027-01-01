@@ -801,6 +801,8 @@ void ZaloClient::wireServices() {
     m_appLock = new Platform::AppLock(this);
     wireScreenshotKey();
     wireLinks();
+    m_windowViewing = m_windowActive && !m_appLock->locked();
+    connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::syncViewing);
     connect(m_appLock, &Platform::AppLock::lockedChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
     connect(this, &ZaloClient::loginStateChanged, this, &ZaloClient::restoreLastChat, Qt::QueuedConnection);
     m_updates = new UpdateController([this](const QString& vi, const QString& en) { return L(vi, en); }, this);
