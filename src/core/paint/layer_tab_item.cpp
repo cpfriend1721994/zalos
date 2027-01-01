@@ -30,7 +30,7 @@ QFont layerTabBadgeFont() {
 LayerTabItem::LayerTabItem(QQuickItem* parent) : PressableItem(parent) {}
 
 QFont LayerTabItem::titleFont() const {
-    return ScenePaint::uiFont(m_fontPx > 0 ? m_fontPx : ScenePaint::textPx(TextRole::Body), m_selected ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::uiFont(m_fontPx > 0 ? m_fontPx : ScenePaint::textPx(TextRole::Compact), m_selected ? QFont::DemiBold : QFont::Medium);
 }
 
 void LayerTabItem::measure() {

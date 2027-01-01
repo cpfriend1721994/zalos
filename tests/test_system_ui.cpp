@@ -133,7 +133,8 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
 
@@ -174,7 +175,8 @@ private slots:
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
 
@@ -231,7 +233,8 @@ private slots:
     void testFadedLayersStayInsideTheirItem() {
         ZaloClient client;
         ThemeManager themeMgr;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         QQmlEngine engine;
         prepareEngine(engine);
         engine.addImageProvider(QStringLiteral("avatar"), new SlowAvatarProvider);
@@ -308,7 +311,8 @@ Window {
 
     void testLabelFolderLooksTheSameAtEverySize() {
         ThemeManager themeMgr;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         const int savedMode = themeMgr.themeMode();
         QQmlEngine engine;
         prepareEngine(engine);
@@ -443,7 +447,8 @@ Window {
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
 
@@ -570,6 +575,8 @@ Window {
         prepareEngine(engine);
 
         auto themeManager = new ThemeManager(&engine);
+        themeManager->setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([themeManager] { themeManager->setInterfaceScalePercent(100); });
         auto zaloClient = new ZaloClient(&engine);
         auto trayController = new SystemTrayController(&engine);
 
@@ -1368,7 +1375,7 @@ Window {
                 auto* pill = window->findChild<QQuickItem*>("typingPill");
                 QVERIFY(pill != nullptr);
                 const double pillTop = pill->height() + pill->property("anchors").value<QObject*>()->property("bottomMargin").toDouble();
-                QVERIFY2(pillTop <= 19.0 + 10.0 - 3.0, "the typing pill must fit in the gap under the last row");
+                QVERIFY2(pillTop <= (19.0 + 10.0 - 3.0) * themeMgr.uiScale(), "the typing pill must fit in the gap under the last row");
             }
             if (mode == 0) {
                 auto* ml = window->findChild<QQuickItem*>("messageList");
@@ -4197,7 +4204,8 @@ Window {
 
     void testRailMenuFitsBesideRailInPortrait() {
         ThemeManager themeMgr;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         QQmlEngine engine;
         engine.addImportPath(QStringLiteral("qrc:/"));
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
@@ -4378,7 +4386,8 @@ Window {
     void testPopupEdgesSnapToDevicePixels() {
         ZaloClient client;
         ThemeManager themeMgr;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         QQmlEngine engine;
         engine.addImportPath(QStringLiteral("qrc:/"));
         engine.addImportPath(QStringLiteral("qrc:/qt/qml"));
@@ -4426,7 +4435,8 @@ Window {
     void testScaleCrispRenderingAndDialogClamp() {
         ZaloClient client;
         ThemeManager themeMgr;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         QQmlEngine engine;
         prepareEngine(engine);
 
@@ -4509,36 +4519,36 @@ Window {
         QCOMPARE(iconItem->width(), 20.0);
         QCOMPARE(avItem->width(), 40.0);
 
-        themeMgr.setInterfaceScalePercent(125);
+        themeMgr.setInterfaceScalePercent(115);
         QTRY_COMPARE(iconItem->width(), 25.0);
         QCOMPARE(avItem->width(), 50.0);
         QCOMPARE(iconItem->scaledSize(), 25);
         QCOMPARE(avItem->requestedPixels(), 50);
 
-        themeMgr.setInterfaceScalePercent(110);
+        themeMgr.setInterfaceScalePercent(100);
         QTRY_COMPARE(iconItem->width(), 22.0);
         QCOMPARE(avItem->width(), 44.0);
         QCOMPARE(iconItem->scaledSize(), 22);
         QCOMPARE(avItem->requestedPixels(), 44);
 
-        themeMgr.setInterfaceScalePercent(85);
+        themeMgr.setInterfaceScalePercent(75);
         QTRY_COMPARE(iconItem->width(), 17.0);
         QCOMPARE(avItem->width(), 34.0);
 
-        themeMgr.setInterfaceScalePercent(115);
+        themeMgr.setInterfaceScalePercent(105);
         QTRY_COMPARE(iconItem->width(), 23.0);
         QCOMPARE(avItem->width(), 46.0);
 
-        themeMgr.setInterfaceScalePercent(135);
+        themeMgr.setInterfaceScalePercent(125);
         QTRY_COMPARE(iconItem->width(), 27.0);
         QCOMPARE(avItem->width(), 54.0);
 
-        themeMgr.setInterfaceScalePercent(125);
+        themeMgr.setInterfaceScalePercent(115);
         QObject* dlgScaled = root->findChild<QObject*>(QStringLiteral("testDlg"));
         QVERIFY(dlgScaled != nullptr);
         QTRY_VERIFY(dlgScaled->property("width").toReal() <= 276.0);
         QVERIFY(dlgScaled->property("width").toReal() >= 240.0);
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
         QTRY_COMPARE(iconItem->width(), 20.0);
 
         QVERIFY(avItem->statusDotShown());
@@ -4829,6 +4839,8 @@ Window {
             WindowFrame::setCustomFrameEnabled(custom);
             ZaloClient client;
             ThemeManager themeMgr;
+            themeMgr.setInterfaceScalePercent(90);
+            const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
             SystemTrayController trayCtrl;
             QCOMPARE(client.settings()->customWindowFrameActive(), custom);
             client.setLoggedInForTesting(true);
@@ -5015,7 +5027,8 @@ Window {
         ZaloClient client;
         ThemeManager themeMgr;
         SystemTrayController trayCtrl;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         client.setLoggedInForTesting(true);
         client.setMyUidForTesting(QStringLiteral("u-me"));
         QJsonArray members;
@@ -5043,7 +5056,7 @@ Window {
         }()), 2000);
 
         QStringList report;
-        const QList<int> sequence{100, 110, 125, 150, 125, 110, 100, 90, 80, 90, 100, 150, 80, 100};
+        const QList<int> sequence{100, 110, 125, 150, 125, 110, 100, 90, 75, 90, 100, 150, 75, 100};
         for (const int pct : sequence) {
             themeMgr.setInterfaceScalePercent(pct);
             QTest::qWait(120);
@@ -5092,7 +5105,7 @@ Window {
         const QStringList englishTitles{QStringLiteral("Priority"), QStringLiteral("Unread"), QStringLiteral("Other"), QStringLiteral("Direct")};
 
         QStringList report;
-        for (const int pct : {80, 90, 100, 110, 125, 150}) {
+        for (const int pct : {75, 90, 100, 110, 125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
             QTest::qWait(150);
             const QString where = QStringLiteral("scale=%1").arg(pct);
@@ -5868,7 +5881,7 @@ Window {
     id: window
     width: 400; height: 300; visible: false
     readonly property var tokens: [Theme.dp2, Theme.dp5, Theme.dp8, Theme.dp14, Theme.dp28, Theme.dp96, Theme.menuGap, Theme.fontCaption]
-    readonly property var computed: [Theme.dp(2), Theme.dp(5), Theme.dp(8), Theme.dp(14), Theme.dp(28), Theme.dp(96), Theme.dp(10), Math.max(11, Math.round(12 * Theme.uiScale))]
+    readonly property var computed: [Theme.dp(2), Theme.dp(5), Theme.dp(8), Theme.dp(14), Theme.dp(28), Theme.dp(96), Theme.dp(10), Math.max(10, Math.round(12 * Theme.uiScale))]
     readonly property bool showing: UiWindow.showing
     Component.onCompleted: UiWindow.window = window
 })", QUrl());
@@ -6049,7 +6062,7 @@ Window {
 private:
     static bool isTextRoleSize(int px, qreal scale) {
         using Zalos::Core::Platform::TextRole;
-        for (const TextRole role : {TextRole::Badge, TextRole::Caption, TextRole::Body, TextRole::Title, TextRole::Headline,
+        for (const TextRole role : {TextRole::Badge, TextRole::Caption, TextRole::Compact, TextRole::Body, TextRole::Title, TextRole::Headline,
                                     TextRole::Display, TextRole::EmojiPicker, TextRole::EmojiStrike})
             if (Zalos::Core::Platform::scaledTextPx(role, scale) == px) return true;
         return false;
@@ -6113,9 +6126,9 @@ private:
                                 if (QString::fromLatin1(up->metaObject()->className()).startsWith(owner)) return true;
                             return false;
                         });
-                        if (!miniature && !isTextRoleSize(font.pixelSize(), pct / 100.0))
+                        if (!miniature && !isTextRoleSize(font.pixelSize(), ThemeManager::scaleFactorForPercent(pct)))
                             report << QStringLiteral("%1 [size] %2 is drawn at %3 px").arg(where, content.left(60)).arg(font.pixelSize());
-                        if (font.weight() != QFont::Normal && font.weight() != QFont::DemiBold)
+                        if (font.weight() != QFont::Normal && font.weight() != QFont::Medium && font.weight() != QFont::DemiBold)
                             report << QStringLiteral("%1 [weight] %2 has weight %3").arg(where, content.left(60)).arg(font.weight());
                         if ((font.styleStrategy() & QFont::NoSubpixelAntialias) || font.hintingPreference() != QFont::PreferDefaultHinting)
                             report << QStringLiteral("%1 [smoothing] %2").arg(where, content.left(60));
@@ -6407,10 +6420,10 @@ private slots:
             QCOMPARE(client.settings()->stepInterfaceScale(1), expected);
         }
         QCOMPARE(client.settings()->stepInterfaceScale(1), 150);
-        for (int expected = 145; expected >= 80; expected -= 5) {
+        for (int expected = 145; expected >= 75; expected -= 5) {
             QCOMPARE(client.settings()->stepInterfaceScale(-1), expected);
         }
-        QCOMPARE(client.settings()->stepInterfaceScale(-1), 80);
+        QCOMPARE(client.settings()->stepInterfaceScale(-1), 75);
         QCOMPARE(client.settings()->resetInterfaceScale(), 100);
 
         QQmlApplicationEngine engine;
@@ -6572,8 +6585,11 @@ Item {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         ZaloClient client;
         ThemeManager themeMgr;
-        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setThemeMode(ThemeManager::ZaloLight); });
-        themeMgr.setInterfaceScalePercent(100);
+        const auto restore = qScopeGuard([&themeMgr] {
+            themeMgr.setInterfaceScalePercent(100);
+            themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        });
+        themeMgr.setInterfaceScalePercent(90);
         themeMgr.setThemeMode(ThemeManager::ZaloLight);
         QQmlEngine engine;
         prepareEngine(engine);
@@ -6657,8 +6673,11 @@ Item {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         ZaloClient client;
         ThemeManager themeMgr;
-        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setThemeMode(ThemeManager::ZaloLight); });
-        themeMgr.setInterfaceScalePercent(100);
+        const auto restore = qScopeGuard([&themeMgr] {
+            themeMgr.setInterfaceScalePercent(100);
+            themeMgr.setThemeMode(ThemeManager::ZaloLight);
+        });
+        themeMgr.setInterfaceScalePercent(90);
         themeMgr.setThemeMode(ThemeManager::ZaloLight);
         QQmlEngine engine;
         prepareEngine(engine);
@@ -6763,7 +6782,8 @@ Item {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         ZaloClient client;
         ThemeManager themeMgr;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         QQmlEngine engine;
         prepareEngine(engine);
         QQmlComponent comp(&engine);
@@ -6826,10 +6846,13 @@ Item {
     void testChatNoticeBarsFollowTheirState() {
         QTest::failOnWarning(QRegularExpression(QStringLiteral("[Bb]inding loop|TypeError|ReferenceError")));
         ZaloClient client;
-        const auto restore = qScopeGuard([&client] { client.settings()->setAntiPeeking(false); });
         ThemeManager themeMgr;
+        const auto restore = qScopeGuard([&client, &themeMgr] {
+            themeMgr.setInterfaceScalePercent(100);
+            client.settings()->setAntiPeeking(false);
+        });
         SystemTrayController trayCtrl;
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
         client.setAppLanguage(QStringLiteral("vi"));
         client.settings()->setAntiPeeking(false);
         client.setLoggedInForTesting(true);
@@ -7096,7 +7119,7 @@ Item {
         ZaloClient client;
         ThemeManager themeMgr;
         const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
         QQmlEngine engine;
         prepareEngine(engine);
         QQmlComponent comp(&engine);
@@ -7159,7 +7182,7 @@ Item {
 
         row->setWidth(600);
         themeMgr.setInterfaceScalePercent(150);
-        QTRY_COMPARE(placed("rowControl", "row").right(), 600.0 - 18.0);
+        QTRY_COMPARE(placed("rowControl", "row").right(), 600.0 - qRound(12.0 * themeMgr.uiScale()));
     }
 };
 

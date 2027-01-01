@@ -491,9 +491,52 @@ QSGTextNode* createTextNode(QQuickWindow* window, const QColor& color) {
     return node;
 }
 
+bool usesSoftwareImageText(QQuickWindow* window) {
+    if (!softwareRenderer(window)) return false;
+    const qreal dpr = window->effectiveDevicePixelRatio();
+    return dpr > 0.0 && !qFuzzyIsNull(dpr - qFloor(dpr));
+}
+
+void addGlyphRuns(QSGNode* parent, QQuickWindow* window, QList<GlyphRunSpan> runs, const QRectF& bounds) {
+    if (!window || runs.isEmpty()) return;
+    QRectF padded = bounds;
+    for (const GlyphRunSpan& span : runs) padded |= span.run.boundingRect().translated(span.position);
+    padded = padded.adjusted(-1.0, -1.0, 1.0, 1.0);
+    const qreal dpr = window->effectiveDevicePixelRatio();
+    const int pxW = qMax(1, qCeil(padded.width() * dpr));
+    const int pxH = qMax(1, qCeil(padded.height() * dpr));
+    QImage img(pxW, pxH, QImage::Format_ARGB32_Premultiplied);
+    img.setDevicePixelRatio(dpr);
+    img.fill(Qt::transparent);
+    QPainter painter(&img);
+    painter.translate(-padded.topLeft());
+    for (const GlyphRunSpan& span : runs) {
+        painter.setPen(span.color);
+        painter.drawGlyphRun(span.position, span.run);
+    }
+    painter.end();
+    QSGTexture* texture = window->createTextureFromImage(img, QQuickWindow::TextureHasAlphaChannel);
+    if (!texture) return;
+    QSGImageNode* node = window->createImageNode();
+    node->setTexture(texture);
+    node->setOwnsTexture(true);
+    node->setFiltering(QSGTexture::Linear);
+    node->setRect(QRectF(padded.topLeft(), QSizeF(pxW / dpr, pxH / dpr)));
+    parent->appendChildNode(node);
+}
+
 void addText(QSGNode* parent, QQuickWindow* window, const TextLine& line, const QPointF& position, const QColor& color) {
+    const QPointF snapped = snapPosition(window, position);
+    if (usesSoftwareImageText(window)) {
+        const QList<QGlyphRun> raw = line.layout()->glyphRuns();
+        QList<GlyphRunSpan> spans;
+        spans.reserve(raw.size());
+        for (const QGlyphRun& run : raw) spans.append({run, snapped, color});
+        addGlyphRuns(parent, window, std::move(spans), QRectF(snapped, QSizeF(line.width(), line.height())));
+        return;
+    }
     QSGTextNode* node = createTextNode(window, color);
-    node->addTextLayout(snapPosition(window, position), line.layout());
+    node->addTextLayout(snapped, line.layout());
     parent->appendChildNode(node);
 }
 

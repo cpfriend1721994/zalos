@@ -45,6 +45,7 @@ class ThemeTokens : public QObject {
     Q_PROPERTY(QColor mediaHover READ mediaHover CONSTANT FINAL)
     Q_PROPERTY(int fontBadge READ fontBadge NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontCaption READ fontCaption NOTIFY scaleChanged FINAL)
+    Q_PROPERTY(int fontCompact READ fontCompact NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontBody READ fontBody NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontTitle READ fontTitle NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontHeadline READ fontHeadline NOTIFY scaleChanged FINAL)
@@ -128,6 +129,7 @@ public:
     QColor mediaHover() const { return QColor(0, 0, 0, 0x33); }
     int fontBadge() const { return scaledTextPx(TextRole::Badge, uiScale()); }
     int fontCaption() const { return scaledTextPx(TextRole::Caption, uiScale()); }
+    int fontCompact() const { return scaledTextPx(TextRole::Compact, uiScale()); }
     int fontBody() const { return scaledTextPx(TextRole::Body, uiScale()); }
     int fontTitle() const { return scaledTextPx(TextRole::Title, uiScale()); }
     int fontHeadline() const { return scaledTextPx(TextRole::Headline, uiScale()); }

@@ -698,7 +698,7 @@ void AvatarItem::paintMembers(QSGNode* root, qreal dpr) {
     addDisc(root, window(), box, card, {}, dpr);
     const bool capped = m_memberCount > 99;
     const ScenePaint::TextLine line(capped ? QStringLiteral("99+") : QString::number(m_memberCount),
-                                    ScenePaint::uiFont(qMax(7, int(cell * (capped ? 0.32 : 0.42)))));
+                                    ScenePaint::uiFont(qMax(7, int(cell * (capped ? 0.32 : 0.42))), QFont::Medium));
     ScenePaint::addCenteredText(root, window(), line, box,
                         theme ? theme->secondaryTextColor() : QColor(Qt::darkGray));
 }

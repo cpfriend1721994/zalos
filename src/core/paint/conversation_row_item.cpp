@@ -313,7 +313,7 @@ QFont ConversationRowItem::timeFont() const {
 }
 
 QFont ConversationRowItem::subtitleFont() const {
-    QFont font = ScenePaint::textFont(TextRole::Body);
+    QFont font = ScenePaint::textFont(TextRole::Compact);
     font.setItalic(m_data.isTyping);
     return font;
 }

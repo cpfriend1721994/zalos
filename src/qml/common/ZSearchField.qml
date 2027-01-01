@@ -113,7 +113,7 @@ FocusScope {
             rightPadding: 0
             clip: true
             framed: false
-            font.pixelSize: Theme.fontBody
+            font.pixelSize: Theme.fontCompact
             placeholderTextColor: ThemeManager.secondaryTextColor
             placeholderOnFocus: false
             onAccepted: box.accepted()

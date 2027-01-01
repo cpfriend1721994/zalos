@@ -3559,14 +3559,44 @@ private slots:
             return avatarBoxes.size();
         }()), 1, 2000);
 
-        for (const int pct : {125, 150}) {
+        for (const int pct : {100, 125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
-            const qreal expectedAvatarBox = std::round(88.0 * pct / 100.0);
+            const qreal expectedAvatarBox = std::round(88.0 * ThemeManager::scaleFactorForPercent(pct));
             QTRY_VERIFY_WITH_TIMEOUT(qAbs(avatarBoxes.first()->width() - expectedAvatarBox) <= 1.5, 2000);
             QTest::qWait(30);
 
             QCOMPARE(qAbs(avatarBoxes.first()->width() - expectedAvatarBox) <= 1.5, true);
             QCOMPARE(qAbs(avatarBoxes.first()->height() - expectedAvatarBox) <= 1.5, true);
+
+            QList<QQuickItem*> scrolls;
+            findVisual(window->contentItem(), QStringLiteral("infoScroll"), scrolls);
+            QCOMPARE(scrolls.size(), 1);
+            const QRectF panelRect = sceneRect(scrolls.first());
+
+            QList<QQuickItem*> captions;
+            findVisual(window->contentItem(), QStringLiteral("quickActionCaption"), captions);
+            QVERIFY(captions.size() >= 2);
+            QList<QRectF> captionRects;
+            captionRects.reserve(captions.size());
+            for (QQuickItem* cap : std::as_const(captions)) {
+                const QRectF r = sceneRect(cap);
+                QVERIFY2(r.left() >= panelRect.left() + 4.0 && r.right() <= panelRect.right() - 4.0,
+                         qPrintable(QStringLiteral("scale=%1 caption '%2' [%3, %4] outside panel [%5, %6]")
+                                    .arg(pct).arg(cap->property("text").toString())
+                                    .arg(r.left()).arg(r.right()).arg(panelRect.left()).arg(panelRect.right())));
+                captionRects.append(r);
+            }
+            std::sort(captionRects.begin(), captionRects.end(), [](const QRectF& a, const QRectF& b) {
+                if (qAbs(a.top() - b.top()) > 1.0) return a.top() < b.top();
+                return a.left() < b.left();
+            });
+            for (int i = 0; i + 1 < captionRects.size(); ++i) {
+                if (qAbs(captionRects.at(i).top() - captionRects.at(i + 1).top()) > 1.0) continue;
+                QVERIFY2(captionRects.at(i).right() <= captionRects.at(i + 1).left() + 0.5,
+                         qPrintable(QStringLiteral("scale=%1 quickActionCaption[%2] right=%3 > [%4] left=%5")
+                                    .arg(pct).arg(i).arg(captionRects.at(i).right())
+                                    .arg(i + 1).arg(captionRects.at(i + 1).left())));
+            }
 
             QList<QQuickItem*> circles;
             findVisual(window->contentItem(), QStringLiteral("quickActionCircle"), circles);
@@ -3880,7 +3910,7 @@ private slots:
                 findVisual(window->contentItem(), QStringLiteral("pollDialogOption"), rows);
                 QCOMPARE(rows.size(), 2);
                 QCOMPARE(rows.at(0)->property("text").toString(), QStringLiteral("Option A"));
-                QCOMPARE(rows.at(0)->height(), 42.0);
+                QCOMPARE(rows.at(0)->height(), qRound(42.0 * themeMgr.uiScale()));
                 for (const int picked : {0, 1}) {
                     const QPointF middle(rows.at(picked)->width() / 2.0, rows.at(picked)->height() / 2.0);
                     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rows.at(picked)->mapToScene(middle).toPoint());
@@ -3951,8 +3981,8 @@ Item {
             return root->property("log").toStringList().join(QLatin1Char('|'));
         };
 
-        QCOMPARE(row("card")->height(), 36.0);
-        for (const char* name : {"radio", "added", "locked"}) QCOMPARE(row(name)->height(), 42.0);
+        QCOMPARE(row("card")->height(), qRound(36.0 * themeMgr.uiScale()));
+        for (const char* name : {"radio", "added", "locked"}) QCOMPARE(row(name)->height(), qRound(42.0 * themeMgr.uiScale()));
         QCOMPARE(row("card")->resultText(), QStringLiteral("3"));
         QCOMPARE(row("radio")->resultText(), QStringLiteral("2 · 40%"));
 
@@ -3981,9 +4011,10 @@ Item {
         card->setFaces({QVariantMap{{"name", "Fixture A"}, {"avatar", QString()}}, QVariantMap{{"name", "Fixture B"}, {"avatar", QString()}}});
         QCOMPARE(shownFaces(), 2);
         const PollOptionItem::Parts full = card->layoutParts();
-        QCOMPARE(full.faces.width(), 34.0);
-        QCOMPARE(full.result.right(), 290.0);
-        QVERIFY(full.text.left() == 10.0 && full.text.right() < full.mark.left());
+        const qreal pad = qRound(10.0 * themeMgr.uiScale());
+        QCOMPARE(full.faces.width(), qreal(qRound(34.0 * themeMgr.uiScale())));
+        QCOMPARE(full.result.right(), 300.0 - pad);
+        QVERIFY(full.text.left() == pad && full.text.right() < full.mark.left());
         QVERIFY(full.mark.right() < full.faces.left() && full.faces.right() < full.result.left());
         card->setAnonymous(true);
         QCOMPARE(shownFaces(), 0);
@@ -3999,11 +4030,11 @@ Item {
         card->setShowResult(false);
         QVERIFY(!barDrawn());
         QVERIFY(card->layoutParts().result.isEmpty());
-        QCOMPARE(card->layoutParts().mark.right(), 290.0);
+        QCOMPARE(card->layoutParts().mark.right(), 300.0 - pad);
         card->setChecked(false);
-        QCOMPARE(card->layoutParts().text.right(), 290.0);
+        QCOMPARE(card->layoutParts().text.right(), 300.0 - pad);
 
-        themeMgr.setInterfaceScalePercent(150);
+        themeMgr.setInterfaceScalePercent(140);
         QTRY_COMPARE(card->height(), 54.0);
         QCOMPARE(row("radio")->height(), 63.0);
         QCOMPARE(row("radio")->layoutParts().mark.width(), 36.0);
@@ -4071,7 +4102,7 @@ Item {
 
         QQuickItem* deadline = shown("pollDeadlineBox");
         QVERIFY(deadline != nullptr);
-        QCOMPARE(shown("pollPinRow")->height(), 42.0);
+        QCOMPARE(shown("pollPinRow")->height(), qRound(42.0 * themeMgr.uiScale()));
         client.ui()->closeCreatePollModal();
     }
 
@@ -4114,8 +4145,8 @@ Item {
         for (const int pct : {100, 125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
             QTest::qWait(60);
-            const qreal rowH = std::round(36.0 * pct / 100.0);
-            const qreal gap = std::round(4.0 * pct / 100.0);
+            const qreal rowH = std::round(36.0 * ThemeManager::scaleFactorForPercent(pct));
+            const qreal gap = std::round(4.0 * ThemeManager::scaleFactorForPercent(pct));
 
             for (const bool expanded : {false, true}) {
                 box->setProperty("mutualExpanded", expanded);
@@ -6137,9 +6168,9 @@ Item {
             const QRectF bottom = field(last)->mapRectToItem(card, QRectF(0, 0, field(last)->width(), field(last)->height()));
             return shown.top() >= 0 && shown.bottom() <= window->height() && bottom.height() > 0 && bottom.bottom() <= card->height();
         };
-        for (const int pct : {80, 100, 125, 150}) {
+        for (const int pct : {75, 100, 125, 150}) {
             themeMgr.setInterfaceScalePercent(pct);
-            for (const int height : {420 * pct / 100 + 1, 680, 1000}) {
+            for (const int height : {qRound(420 * ThemeManager::scaleFactorForPercent(pct)) + 1, 680, 1000}) {
                 window->resize(1040, qMax(height, window->minimumHeight()));
                 for (const bool expanded : {false, true}) {
                     field("mutualGroupsBox")->setProperty("mutualExpanded", expanded);

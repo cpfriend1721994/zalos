@@ -12,6 +12,7 @@
 #include "test_support_loopback.h"
 #include "core/offline/media_archive.h"
 #include "core/platform/render_profile.h"
+#include "core/paint/scene_paint.h"
 #include "core/paint/tile_item.h"
 #include "core/paint/window_buffers.h"
 #include "core/platform/storage_manager.h"
@@ -456,10 +457,11 @@ private slots:
                 qInfo("settings window at %d%% with background %s: %.0f px, %.0f px spare", scale, background, height, spare);
                 QVERIFY2(spare <= 1.0, qPrintable(QStringLiteral("%1 px left under the longest tab at %2%").arg(spare).arg(scale)));
                 QCOMPARE(find("mapProviderCombo")->property("font").value<QFont>().pixelSize(),
-                         Zalos::Core::Platform::scaledTextPx(Zalos::Core::Platform::TextRole::Body, scale / 100.0));
+                         Zalos::Core::Platform::scaledTextPx(Zalos::Core::Platform::TextRole::Compact,
+                                                             ThemeManager::scaleFactorForPercent(scale)));
                 if (scale == 100 && plainHeight == 0) plainHeight = height;
                 if (scale == 150 && QLatin1String(background) == QLatin1String("none"))
-                    QVERIFY(qAbs(height - plainHeight * 1.5) <= plainHeight * 0.05);
+                    QVERIFY(qAbs(height - plainHeight * (ThemeManager::scaleFactorForPercent(150) / ThemeManager::scaleFactorForPercent(100))) <= plainHeight * 0.05);
             }
         }
         window->resize(1700, 1000);
@@ -982,7 +984,7 @@ private slots:
         QVERIFY(tipContent != nullptr);
         QCOMPARE(tipContent->property("text").toString(), vulkan->property("tip").toString());
         QVERIFY(tipContent->property("lineCount").toInt() > 1);
-        QVERIFY(tip->property("width").toReal() <= 300.0);
+        QVERIFY(tip->property("width").toReal() <= 300.0 * themeMgr.uiScale());
         QVERIFY(tipContent->property("contentHeight").toReal() <= tipContent->height() + 0.5);
         const QRectF tipRect = tipContent->mapRectToScene(QRectF(0, 0, tipContent->width(), tipContent->height()));
         QVERIFY2(tipRect.left() >= 0 && tipRect.right() <= window->width(), qPrintable(QStringLiteral("%1..%2").arg(tipRect.left()).arg(tipRect.right())));
@@ -1558,6 +1560,59 @@ private slots:
         emit session->messagesReceived(QJsonArray{line(71200, QStringLiteral("u-right"), false)}, false, false);
         stale = staleAfter("switch");
         QVERIFY2(stale.isEmpty(), qPrintable(stale));
+
+        namespace ScenePaint = Zalos::Core::Paint::ScenePaint;
+        QQuickWindow glyphWin;
+        glyphWin.setColor(QColor(QStringLiteral("#083551")));
+        glyphWin.resize(300, 260);
+        struct GlyphProbeItem : QQuickItem {
+            QFont font;
+            GlyphProbeItem() { setFlag(ItemHasContents, true); }
+            QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData*) override {
+                delete oldNode;
+                auto* root = new QSGNode;
+                Zalos::Core::Paint::ScenePaint::TextLine textLine(QStringLiteral("17:38 21:41 15:24 15:56"), font);
+                Zalos::Core::Paint::ScenePaint::addText(root, window(), textLine, QPointF(0.0, 0.0), QColor(QStringLiteral("#9fabbc")));
+                return root;
+            }
+        };
+        QList<GlyphProbeItem*> probes;
+        const QFont probeFont = ScenePaint::uiFont(15);
+        for (int i = 0; i < 8; ++i) {
+            auto* probe = new GlyphProbeItem;
+            probe->font = probeFont;
+            probe->setParentItem(glyphWin.contentItem());
+            probe->setPosition(QPointF(10.0, 10.0 + i * 21.0));
+            probe->setSize(QSizeF(280.0, 22.0));
+            probes.append(probe);
+        }
+        glyphWin.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&glyphWin));
+        const QImage glyphImg = glyphWin.grabWindow().convertToFormat(QImage::Format_RGB32);
+        const QRgb glyphBg = glyphImg.pixel(0, 0);
+        QList<int> bandHeights;
+        for (int y = 0; y < glyphImg.height();) {
+            bool any = false;
+            for (int x = 0; x < glyphImg.width(); ++x) {
+                if (glyphImg.pixel(x, y) != glyphBg) { any = true; break; }
+            }
+            if (!any) { ++y; continue; }
+            const int y0 = y;
+            while (y < glyphImg.height()) {
+                bool rowHasInk = false;
+                for (int x = 0; x < glyphImg.width(); ++x) {
+                    if (glyphImg.pixel(x, y) != glyphBg) { rowHasInk = true; break; }
+                }
+                if (!rowHasInk) break;
+                ++y;
+            }
+            bandHeights.append(y - y0);
+        }
+        qDeleteAll(probes);
+        QCOMPARE(bandHeights.size(), 8);
+        const auto [minIt, maxIt] = std::minmax_element(bandHeights.cbegin(), bandHeights.cend());
+        QVERIFY2(*minIt == *maxIt,
+                 qPrintable(QStringLiteral("glyph rows clipped across fractional y offsets: min=%1 max=%2").arg(*minIt).arg(*maxIt)));
     }
 
     void testChatBackgroundModes() {
@@ -1720,9 +1775,9 @@ private slots:
         };
         QTRY_VERIFY_WITH_TIMEOUT(collect(), 2000);
 
-        for (const int pct : {100, 150, 80, 125, 110, 90, 100}) {
+        for (const int pct : {100, 150, 75, 125, 110, 90, 100}) {
             themeMgr.setInterfaceScalePercent(pct);
-            const qreal expectedPx = std::round(18.0 * pct / 100.0);
+            const qreal expectedPx = std::round(16.0 * ThemeManager::scaleFactorForPercent(pct));
             QTRY_VERIFY_WITH_TIMEOUT(qAbs(iconBox(tabs.first()).width() - expectedPx) <= 1.0, 2000);
             QTest::qWait(20);
 
@@ -1750,7 +1805,7 @@ private slots:
         window->resize(800, 600);
         QTRY_COMPARE_WITH_TIMEOUT(window->width(), 800, 1000);
         themeMgr.setInterfaceScalePercent(150);
-        const qreal px150 = std::round(18.0 * 150 / 100.0);
+        const qreal px150 = std::round(16.0 * ThemeManager::scaleFactorForPercent(150));
         QTRY_VERIFY_WITH_TIMEOUT(qAbs(iconBox(tabs.first()).width() - px150) <= 1.0, 2000);
         QTest::qWait(20);
         QVERIFY(collect());

@@ -1776,7 +1776,7 @@ private slots:
         const QPoint minCenter = minBtn->mapToScene(QPointF(minBtn->width() / 2.0, minBtn->height() / 2.0)).toPoint();
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, minCenter);
         QTRY_VERIFY_WITH_TIMEOUT(overlay->property("minimized").toBool(), 1000);
-        QCOMPARE(callCard->width(), 300.0);
+        QCOMPARE(callCard->width(), qRound(300.0 * themeMgr.uiScale()));
 
         auto* msgInput = window->findChild<QQuickItem*>(QStringLiteral("msgInput"));
         QVERIFY(msgInput != nullptr);

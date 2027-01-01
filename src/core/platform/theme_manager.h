@@ -217,10 +217,14 @@ public:
     static bool isUsableUiFamily(const QString& family);
     static QString usableFontChoice(const QString& choice);
     static void applyEmojiFallbackToFamily(const QString& family);
-    static constexpr int kMinInterfaceScale = 80;
+    static constexpr int kMinInterfaceScale = 75;
     static constexpr int kMaxInterfaceScale = 150;
     static constexpr int kInterfaceScaleStep = 5;
+    static constexpr int kInterfaceScaleOffset = 10;
     static int normalizeScalePercent(int pct);
+    static constexpr qreal scaleFactorForPercent(int pct) {
+        return (pct + kInterfaceScaleOffset) / 100.0;
+    }
 
     qreal uiScale() const { return m_uiScale; }
     int effectiveInterfaceScale() const { return m_effectiveScale; }
@@ -519,7 +523,7 @@ private:
     QStringList m_titleBarRightButtons{QStringLiteral("minimize"), QStringLiteral("maximize"), QStringLiteral("close")};
     int m_configuredScale{100};
     int m_effectiveScale{100};
-    qreal m_uiScale{1.0};
+    qreal m_uiScale{scaleFactorForPercent(100)};
     QFileSystemWatcher* m_kdeWatcher{nullptr};
     QTimer m_kdeDebounce;
     QByteArray m_kdeGlobals;

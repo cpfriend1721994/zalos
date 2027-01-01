@@ -50,7 +50,7 @@ void SettingsRowItem::measure() {
     const qreal room = width() > 0.0 ? line - gap - m_trailingWidth : minimumText;
     const bool below = m_trailingHeight > 0.0 && room < minimumText;
     const qreal textWidth = qMax<qreal>(1.0, below ? line : room);
-    m_heading.setPlain(m_title, ScenePaint::textFont(TextRole::Body), m_singleLine ? 1 : 0);
+    m_heading.setPlain(m_title, ScenePaint::textFont(TextRole::Compact, QFont::Medium), m_singleLine ? 1 : 0);
     m_heading.fit(textWidth);
     if (m_subtitle.isEmpty()) {
         m_details.clear();

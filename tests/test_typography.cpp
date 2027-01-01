@@ -49,9 +49,9 @@ struct Expected {
     QFont::Weight weight;
 };
 
-constexpr std::array kReadingRoles{TextRole::Badge, TextRole::Caption, TextRole::Body,
+constexpr std::array kReadingRoles{TextRole::Badge, TextRole::Caption, TextRole::Compact, TextRole::Body,
                                    TextRole::Title, TextRole::Headline, TextRole::Display};
-constexpr std::array kScales{80, 100, 125, 150};
+constexpr std::array kScales{75, 100, 125, 150};
 
 bool drawnSmoothly(const QFont& font) {
     return font.hintingPreference() == QFont::PreferDefaultHinting
@@ -81,22 +81,24 @@ private slots:
     void testTextSizesFormOneClearLadder() {
         QCOMPARE(textSize(TextRole::Badge).px, 11);
         QCOMPARE(textSize(TextRole::Caption).px, 12);
+        QCOMPARE(textSize(TextRole::Compact).px, 13);
         QCOMPARE(textSize(TextRole::Body).px, 14);
         QCOMPARE(textSize(TextRole::Title).px, 16);
         QCOMPARE(textSize(TextRole::Headline).px, 20);
         QCOMPARE(textSize(TextRole::Display).px, 24);
-        QCOMPARE(textSize(TextRole::Badge).least, 10);
-        QCOMPARE(textSize(TextRole::Caption).least, 11);
+        QCOMPARE(textSize(TextRole::Badge).least, 9);
+        QCOMPARE(textSize(TextRole::Caption).least, 10);
+        QCOMPARE(textSize(TextRole::Compact).least, 11);
         QCOMPARE(textSize(TextRole::Body).least, 12);
         QCOMPARE(textSize(TextRole::Title).least, 13);
         QCOMPARE(textSize(TextRole::Headline).least, 16);
         QCOMPARE(textSize(TextRole::Display).least, 19);
         QCOMPARE(scaledTextPx(TextRole::Headline, 1.5), 28);
         QCOMPARE(scaledTextPx(TextRole::Display, 1.5), 33);
-        for (const int percent : {80, 90, 100, 110, 125, 150}) {
+        for (const int percent : {75, 85, 90, 100, 110, 125, 150}) {
             int previous = 0;
             for (const TextRole role : kReadingRoles) {
-                const int px = scaledTextPx(role, percent / 100.0);
+                const int px = scaledTextPx(role, ThemeManager::scaleFactorForPercent(percent));
                 QVERIFY2(px >= textSize(role).least, qPrintable(QString::number(px)));
                 QVERIFY2(px > previous, qPrintable(QStringLiteral("%1 after %2 at %3%").arg(px).arg(previous).arg(percent)));
                 previous = px;
@@ -109,18 +111,18 @@ private slots:
         const auto restore = qScopeGuard([&theme] { theme.setInterfaceScalePercent(100); });
         QQmlEngine engine;
         prepareEngine(engine);
-        const auto holder = create(engine, "QtObject { property var sizes: [Theme.fontBadge, Theme.fontCaption, Theme.fontBody, Theme.fontTitle,"
+        const auto holder = create(engine, "QtObject { property var sizes: [Theme.fontBadge, Theme.fontCaption, Theme.fontCompact, Theme.fontBody, Theme.fontTitle,"
                                            " Theme.fontHeadline, Theme.fontDisplay, Theme.fontEmojiPicker, Theme.fontEmojiStrike] }");
         QVERIFY(holder);
-        const std::array roles{TextRole::Badge, TextRole::Caption, TextRole::Body, TextRole::Title, TextRole::Headline,
+        const std::array roles{TextRole::Badge, TextRole::Caption, TextRole::Compact, TextRole::Body, TextRole::Title, TextRole::Headline,
                                TextRole::Display, TextRole::EmojiPicker, TextRole::EmojiStrike};
         for (const int percent : kScales) {
             theme.setInterfaceScalePercent(percent);
             const QVariantList sizes = holder->property("sizes").value<QJSValue>().toVariant().toList();
             QCOMPARE(sizes.size(), qsizetype(roles.size()));
             for (size_t i = 0; i < roles.size(); ++i) {
-                QCOMPARE(sizes.at(qsizetype(i)).toInt(), scaledTextPx(roles[i], percent / 100.0));
-                QCOMPARE(ScenePaint::textPx(roles[i]), scaledTextPx(roles[i], percent / 100.0));
+                QCOMPARE(sizes.at(qsizetype(i)).toInt(), scaledTextPx(roles[i], ThemeManager::scaleFactorForPercent(percent)));
+                QCOMPARE(ScenePaint::textPx(roles[i]), scaledTextPx(roles[i], ThemeManager::scaleFactorForPercent(percent)));
             }
         }
     }
@@ -248,7 +250,7 @@ private slots:
         add("ZRichText", TextRole::Body);
         add("ZTextField", TextRole::Body);
         add("ZTextArea", TextRole::Body);
-        add("ZComboBox", TextRole::Body);
+        add("ZComboBox", TextRole::Compact, QFont::Medium);
     }
 
     void testTextComponentsUseTheirRole() {
@@ -263,7 +265,7 @@ private slots:
         for (const int percent : kScales) {
             theme.setInterfaceScalePercent(percent);
             const QFont font = item->property("font").value<QFont>();
-            QCOMPARE(font.pixelSize(), scaledTextPx(role, percent / 100.0));
+            QCOMPARE(font.pixelSize(), scaledTextPx(role, ThemeManager::scaleFactorForPercent(percent)));
             QCOMPARE(int(font.weight()), weight);
             QCOMPARE(font.family(), theme.systemFontFamily());
             QCOMPARE(font.styleName(), QString());
@@ -279,32 +281,39 @@ private slots:
             for (const Expected& use : expected) list.append({use.role, int(use.weight)});
             QTest::newRow(name) << qml << list;
         };
+        const Expected compact{TextRole::Compact, QFont::Normal};
+        const Expected mediumCompact{TextRole::Compact, QFont::Medium};
+        const Expected strongCompact{TextRole::Compact, QFont::DemiBold};
         const Expected reading{TextRole::Body, QFont::Normal};
+        const Expected mediumReading{TextRole::Body, QFont::Medium};
         const Expected strong{TextRole::Body, QFont::DemiBold};
         const Expected aside{TextRole::Caption, QFont::Normal};
+        const Expected mediumAside{TextRole::Caption, QFont::Medium};
         const Expected strongAside{TextRole::Caption, QFont::DemiBold};
         const Expected badge{TextRole::Badge, QFont::DemiBold};
-        add("button", "ZButton { text: 'Fixture' }", {reading});
+        add("button", "ZButton { text: 'Fixture' }", {mediumCompact});
         add("small button", "ZButton { text: 'Fixture'; variant: 'overlayLight' }", {strongAside});
-        add("chip", "ZButton { text: 'Fixture'; variant: 'chip' }", {aside});
+        add("chip", "ZButton { text: 'Fixture'; variant: 'chip' }", {mediumAside});
         add("active chip", "ZButton { text: 'Fixture'; variant: 'chip'; active: true }", {strongAside});
         add("badge", "ZBadge { count: 7 }", {strongAside});
-        add("tab", "LayerTab { title: 'Fixture' }", {reading});
-        add("selected tab", "LayerTab { title: 'Fixture'; selected: true }", {strong});
-        add("tab with badge", "LayerTab { title: 'Fixture'; badgeCount: 3 }", {reading, badge});
+        add("tab", "LayerTab { title: 'Fixture' }", {mediumCompact});
+        add("selected tab", "LayerTab { title: 'Fixture'; selected: true }", {strongCompact});
+        add("tab with badge", "LayerTab { title: 'Fixture'; badgeCount: 3 }", {mediumCompact, badge});
         add("tile", "ZTile { text: 'Fixture' }", {reading});
-        add("check box", "ZCheckBox { text: 'Fixture' }", {reading});
-        add("menu row", "MenuRowItem { label: 'Fixture' }", {reading});
-        add("bold menu row", "MenuRowItem { label: 'Fixture'; strong: true }", {strong});
-        add("menu row with shortcut", "MenuRowItem { label: 'Fixture'; shortcut: 'Ctrl+F' }", {reading, aside});
-        add("settings row", "SettingsRowItem { title: 'Fixture'; subtitle: 'Detail' }", {reading, aside});
+        add("check box", "ZCheckBox { text: 'Fixture' }", {mediumCompact});
+        add("menu row", "MenuRowItem { label: 'Fixture' }", {mediumCompact});
+        add("bold menu row", "MenuRowItem { label: 'Fixture'; strong: true }", {strongCompact});
+        add("menu row with shortcut", "MenuRowItem { label: 'Fixture'; shortcut: 'Ctrl+F' }", {mediumCompact, aside});
+        add("settings row", "SettingsRowItem { title: 'Fixture'; subtitle: 'Detail' }", {mediumCompact, aside});
         add("text pair", "ZTextPair { title: 'Fixture'; detail: 'Detail' }", {strong, aside});
-        add("unread chat", "ConversationRowItem { objectName: 'unread' }", {strong, reading, aside, strongAside});
-        add("read chat", "ConversationRowItem { objectName: 'read' }", {{TextRole::Body, QFont::Medium}, reading, aside});
+        add("unread chat", "ConversationRowItem { objectName: 'unread' }", {strong, compact, aside, strongAside});
+        add("read chat", "ConversationRowItem { objectName: 'read' }", {mediumReading, compact, aside});
         add("message footer", "MessageFooterItem { timeText: '10:00' }", {aside});
         add("reply bar", "ChatReplyBar { senderName: 'Fixture'; text: 'Quote' }", {aside, strongAside});
         add("file card", "FileCardItem { fileName: 'fixture.pdf'; fileSize: 2048; innerMax: 400 }", {strong, aside, badge});
-        add("call card", "CallCardItem { text: 'Fixture'; time: '10:00' }", {strong, aside});
+        add("call card", "CallCardItem { text: 'Fixture'; time: '10:00' }", {strong, aside, mediumAside});
+        add("info section header", "InfoSectionHeader { title: 'Fixture'; count: 3 }", {strongCompact});
+        add("compact tile row", "TileRowItem { compact: true; headline: 'Fixture'; detail: '1 KB' }", {compact, aside});
     }
 
     void testDrawnItemsUseTheirRole() {
@@ -357,7 +366,7 @@ private slots:
             QVERIFY(!window.grabWindow().isNull());
             ScenePaint::setFontProbeForTesting({});
             QSet<FontUse> wanted;
-            for (const auto& use : expected) wanted.insert({scaledTextPx(use.first, percent / 100.0), use.second});
+            for (const auto& use : expected) wanted.insert({scaledTextPx(use.first, ThemeManager::scaleFactorForPercent(percent)), use.second});
             QSet<FontUse> missing = wanted;
             missing.subtract(used);
             QVERIFY2(missing.isEmpty(), qPrintable(QStringLiteral("at %1%: not drawn %2; drawn %3").arg(percent).arg(describe(missing), describe(used))));
@@ -391,7 +400,7 @@ private slots:
             for (const int percent : kScales) {
                 theme.setInterfaceScalePercent(percent);
                 const QFont font = item->property("font").value<QFont>();
-                QVERIFY2(font.pixelSize() == scaledTextPx(role, percent / 100.0),
+                QVERIFY2(font.pixelSize() == scaledTextPx(role, ThemeManager::scaleFactorForPercent(percent)),
                          qPrintable(QStringLiteral("%1 at %2%: %3 px").arg(QLatin1String(name)).arg(percent).arg(font.pixelSize())));
                 QVERIFY2(font.weight() == weight, qPrintable(QStringLiteral("%1: weight %2").arg(QLatin1String(name)).arg(font.weight())));
                 QCOMPARE(font.family(), theme.systemFontFamily());
@@ -401,9 +410,9 @@ private slots:
         verify("chatHeaderName", TextRole::Title, QFont::DemiBold);
         verify("msgInput", TextRole::Body, QFont::Normal);
         client.openSettings(QStringLiteral("appearance"));
-        verify("settingsRailTitle", TextRole::Headline, QFont::DemiBold);
-        verify("settingsPageTitle", TextRole::Title, QFont::DemiBold);
-        verify("fontChoiceBox", TextRole::Body, QFont::Normal);
+        verify("settingsRailTitle", TextRole::Title, QFont::DemiBold);
+        verify("settingsPageTitle", TextRole::Body, QFont::DemiBold);
+        verify("fontChoiceBox", TextRole::Compact, QFont::Medium);
     }
 
     void testIdentityColorsQuoteAndSidebarPrefix() {
@@ -534,13 +543,13 @@ private slots:
             QVERIFY(infoRow->avatar());
             const int avatarInitialPx = qMax(9, int(infoRow->avatar()->scaledSize() * 0.42));
             const QSet<FontUse> expected{
-                {scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::DemiBold)},
-                {scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::Normal)},
+                {scaledTextPx(TextRole::Caption, ThemeManager::scaleFactorForPercent(percent)), int(QFont::DemiBold)},
+                {scaledTextPx(TextRole::Caption, ThemeManager::scaleFactorForPercent(percent)), int(QFont::Normal)},
                 {avatarInitialPx, int(QFont::DemiBold)}
             };
-            QVERIFY2(used.contains({scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::DemiBold)}),
+            QVERIFY2(used.contains({scaledTextPx(TextRole::Caption, ThemeManager::scaleFactorForPercent(percent)), int(QFont::DemiBold)}),
                      qPrintable(QStringLiteral("at %1%: missing Caption DemiBold in %2").arg(percent).arg(describe(used))));
-            QVERIFY2(used.contains({scaledTextPx(TextRole::Caption, percent / 100.0), int(QFont::Normal)}),
+            QVERIFY2(used.contains({scaledTextPx(TextRole::Caption, ThemeManager::scaleFactorForPercent(percent)), int(QFont::Normal)}),
                      qPrintable(QStringLiteral("at %1%: missing Caption Normal in %2").arg(percent).arg(describe(used))));
             QCOMPARE(used, expected);
             QCOMPARE(infoRow->resolvedTitleColor(), theme.senderNameColor(QStringLiteral("u-peer")));

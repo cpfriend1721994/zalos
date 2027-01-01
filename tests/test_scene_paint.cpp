@@ -688,6 +688,8 @@ private slots:
         ThemeManager theme;
         QQuickWindow win;
         win.resize(1040, 400);
+        theme.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&theme] { theme.setInterfaceScalePercent(100); });
         PaneSplitterItem grip;
         grip.setParentItem(win.contentItem());
         grip.setSize(QSizeF(8.0, 400.0));

@@ -75,7 +75,9 @@ Item {
         Layout.topMargin: tabItem.startsGroup ? Theme.dp12 : 0
         radius: Theme.dp8
         iconName: tabItem.glyph
-        iconSize: 18
+        iconSize: 16
+        fontPx: Theme.fontCompact
+        fontWeight: Font.Medium
         iconColor: tabItem.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
         text: root.compact ? "" : tabItem.label
         selectedTextColor: Theme.zaloBlueTonalText
@@ -144,7 +146,7 @@ Item {
                     height: contentFrame.headerHeight
                     verticalAlignment: Text.AlignVCenter
                     text: I18n.t("Cài đặt", "Settings")
-                    font.pixelSize: Theme.fontHeadline
+                    font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -201,7 +203,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: contentFrame.headerHeight
 
-                    ZTitle {
+                    ZText {
                         objectName: "settingsPageTitle"
                         anchors.left: settingsCloseBar.left
                         anchors.right: closeButton.left
@@ -209,6 +211,8 @@ Item {
                         anchors.rightMargin: Theme.dp8
                         anchors.verticalCenter: settingsCloseBar.verticalCenter
                         text: pages.currentTitle
+                        font.pixelSize: Theme.fontBody
+                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 

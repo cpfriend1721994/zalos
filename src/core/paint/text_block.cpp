@@ -552,10 +552,11 @@ QString TextBlock::anchorAt(const QPointF& position) const {
 void TextBlock::paint(QSGNode* parent, QQuickWindow* window, const QPointF& position, const QColor& color, const QColor& linkColor) const {
     if (m_text.isEmpty()) return;
     const QPointF snapped = ScenePaint::snapPosition(window, position);
-    QSGTextNode* node = ScenePaint::createTextNode(window, color);
     if (m_document) {
+        QSGTextNode* node = ScenePaint::createTextNode(window, color);
         node->setLinkColor(linkColor);
         node->addTextDocument(snapped, m_document.get());
+        parent->appendChildNode(node);
     } else {
         if (!m_links.isEmpty() && linkColor.isValid() && linkColor != m_linkColor) {
             QList<QTextLayout::FormatRange> formats = m_layout.formats();
@@ -586,10 +587,40 @@ void TextBlock::paint(QSGNode* parent, QQuickWindow* window, const QPointF& posi
             m_linkColor = linkColor;
         }
         const int whole = m_lineCount - (m_elided ? 1 : 0);
+        if (ScenePaint::usesSoftwareImageText(window)) {
+            QList<ScenePaint::GlyphRunSpan> spans;
+            const auto appendRuns = [&](const QList<QGlyphRun>& runs, const QPointF& origin, const QColor& ink) {
+                for (const QGlyphRun& run : runs) spans.append({run, origin, ink});
+            };
+            for (int i = 0; i < whole; ++i) {
+                const QTextLine line = m_layout.lineAt(i);
+                if (m_links.isEmpty()) {
+                    appendRuns(line.glyphRuns(), snapped, color);
+                    continue;
+                }
+                const int lineEnd = line.textStart() + line.textLength();
+                int pos = line.textStart();
+                const QColor resolvedLink = linkColor.isValid() ? linkColor : color;
+                for (const LinkSpan& link : m_links) {
+                    const int ls = qMax(pos, link.start);
+                    const int le = qMin(lineEnd, link.start + link.length);
+                    if (le <= ls) continue;
+                    if (ls > pos) appendRuns(line.glyphRuns(pos, ls - pos), snapped, color);
+                    appendRuns(line.glyphRuns(ls, le - ls), snapped, resolvedLink);
+                    pos = le;
+                }
+                if (pos < lineEnd) appendRuns(line.glyphRuns(pos, lineEnd - pos), snapped, color);
+            }
+            if (m_elided) appendRuns(m_elided->layout()->glyphRuns(), snapped + QPointF(0.0, m_elidedTop), color);
+            ScenePaint::addGlyphRuns(parent, window, std::move(spans),
+                                     QRectF(snapped, QSizeF(m_width > 0.0 ? m_width : m_naturalWidth, m_height)));
+            return;
+        }
+        QSGTextNode* node = ScenePaint::createTextNode(window, color);
         if (whole > 0) node->addTextLayout(snapped, &m_layout, -1, -1, 0, whole);
         if (m_elided) node->addTextLayout(snapped + QPointF(0.0, m_elidedTop), m_elided->layout());
+        parent->appendChildNode(node);
     }
-    parent->appendChildNode(node);
 }
 
 }

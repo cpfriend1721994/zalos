@@ -56,7 +56,7 @@ Rectangle {
         searching: root.activeEmojiPicker !== null && root.activeEmojiPicker.searchFocused
         onTabShown: function(tab: int): void { if (root.activeEmojiPicker !== null) root.activeEmojiPicker.tab = tab; }
     }
-    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(310), width)
+    readonly property int infoPanelWidth: root.compactWindow ? width : Math.min(Theme.dp(336), width)
     readonly property bool infoOverlay: ZaloClient.ui.showConversationInfo && (root.compactWindow || width < Theme.dp(660))
     readonly property real chatColumnWidth: width - (ZaloClient.ui.showConversationInfo && !root.infoOverlay ? root.infoPanelWidth : 0)
     readonly property bool headerSearchOverflow: root.chatColumnWidth < Theme.dp(420)

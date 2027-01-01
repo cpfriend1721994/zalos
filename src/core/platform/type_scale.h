@@ -4,7 +4,7 @@
 
 namespace Zalos::Core::Platform {
 
-enum class TextRole { Badge, Caption, Body, Title, Headline, Display, EmojiPicker, EmojiStrike };
+enum class TextRole { Badge, Caption, Compact, Body, Title, Headline, Display, EmojiPicker, EmojiStrike };
 
 struct TextSize {
     int px;
@@ -14,8 +14,9 @@ struct TextSize {
 
 constexpr TextSize textSize(TextRole role) {
     switch (role) {
-    case TextRole::Badge: return {11, 10};
-    case TextRole::Caption: return {12, 11};
+    case TextRole::Badge: return {11, 9};
+    case TextRole::Caption: return {12, 10};
+    case TextRole::Compact: return {13, 11};
     case TextRole::Body: return {14, 12};
     case TextRole::Title: return {16, 13};
     case TextRole::Headline: return {20, 16, 0.75};

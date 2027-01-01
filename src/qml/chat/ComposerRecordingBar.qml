@@ -7,7 +7,7 @@ Rectangle {
     id: recordingBar
     required property bool animate
     readonly property bool asText: ZaloClient.dictation.asText
-    readonly property bool roomy: recordingBar.width >= Theme.dp(560)
+    readonly property bool roomy: recordingBar.width >= Theme.dp(620)
     objectName: "composerRecordingBar"
     color: ThemeManager.chatChromeColor
     MouseArea { anchors.fill: recordingBar }
@@ -36,6 +36,7 @@ Rectangle {
         ZText {
             objectName: "recordingHint"
             Layout.fillWidth: true
+            font.pixelSize: Theme.fontCompact
             text: !recordingBar.roomy ? ""
                 : (recordingBar.asText ? I18n.t("Xem lại trước khi gửi", "Check it before sending") : I18n.t("Tối đa 5 phút", "Up to 5 minutes"))
             color: ThemeManager.secondaryTextColor

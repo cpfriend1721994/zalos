@@ -65,7 +65,7 @@ QSizeF square(int px) {
 TileRowItem::TileRowItem(QQuickItem* parent) : PressableItem(parent) {}
 
 QFont TileRowItem::headlineFont() const {
-    return ScenePaint::textFont(TextRole::Body, m_card || !m_seen ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::textFont(m_compact ? TextRole::Compact : TextRole::Body, m_card || !m_seen ? QFont::DemiBold : QFont::Normal);
 }
 
 QString TileRowItem::tileIcon() const {
@@ -256,11 +256,11 @@ void TileRowItem::paintFront(QSGNode* parent, qreal dpr) const {
     };
     paintTile(parent, dpr);
     const QColor muted = theme->secondaryTextColor();
-    write(m_overline, detailFont(), m_parts.overline, muted);
-    write(m_headline, headlineFont(), m_parts.headline, m_compact && !isFile() ? theme->uiLinkColor() : theme->textColor(),
+    if (!m_overline.isEmpty()) write(m_overline, detailFont(), m_parts.overline, muted);
+    if (!m_headline.isEmpty()) write(m_headline, headlineFont(), m_parts.headline, m_compact && !isFile() ? theme->uiLinkColor() : theme->textColor(),
           m_card || isFile() ? Qt::ElideMiddle : Qt::ElideRight);
-    write(m_detail, detailFont(), m_parts.detail, muted);
-    write(m_timeText, m_card ? detailFont() : tinyFont(), m_parts.time, muted);
+    if (!m_detail.isEmpty()) write(m_detail, detailFont(), m_parts.detail, muted);
+    if (!m_timeText.isEmpty()) write(m_timeText, m_card ? detailFont() : tinyFont(), m_parts.time, muted);
     if (!m_parts.dot.isEmpty()) {
         ScenePaint::addBox(parent, window(), m_parts.dot, {.fill = theme->accentColor(), .radius = m_parts.dot.width() / 2.0}, dpr);
     }

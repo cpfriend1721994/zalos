@@ -64,10 +64,11 @@ Window {
 
         QCOMPARE(x(), 0.0);
         turn(list, {}, {0, -120});
-        QTRY_COMPARE(x(), qMin(72.0, end));
+        const double step = qRound(72.0 * themeMgr.uiScale());
+        QTRY_COMPARE(x(), qMin(step, end));
         turn(list, {}, {0, 120});
         QTRY_COMPARE(x(), 0.0);
-        for (int i = 0; i < qCeil(end / 72.0) + 1; ++i) turn(list, {}, {0, -120});
+        for (int i = 0; i < qCeil(end / step) + 1; ++i) turn(list, {}, {0, -120});
         QTRY_COMPARE(x(), end);
         turn(list, {}, {0, -120});
         QTest::qWait(250);
@@ -835,6 +836,8 @@ Window {
 
         QCOMPARE(AppPreferences::normalizeInterfaceScale(0), 100);
         QCOMPARE(AppPreferences::normalizeInterfaceScale(50), 100);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(74), 100);
+        QCOMPARE(AppPreferences::normalizeInterfaceScale(75), 75);
         QCOMPARE(AppPreferences::normalizeInterfaceScale(80), 80);
         QCOMPARE(AppPreferences::normalizeInterfaceScale(85), 85);
         QCOMPARE(AppPreferences::normalizeInterfaceScale(90), 90);
@@ -845,6 +848,9 @@ Window {
         QCOMPARE(AppPreferences::normalizeInterfaceScale(125), 125);
         QCOMPARE(AppPreferences::normalizeInterfaceScale(150), 150);
         QCOMPARE(AppPreferences::normalizeInterfaceScale(200), 100);
+        QCOMPARE(ThemeManager::scaleFactorForPercent(75), 0.85);
+        QCOMPARE(ThemeManager::scaleFactorForPercent(100), 1.10);
+        QCOMPARE(ThemeManager::scaleFactorForPercent(150), 1.60);
 
         settings.remove(QStringLiteral("settings/defaultReaction"));
         settings.remove(QStringLiteral("appearance/interfaceScale"));

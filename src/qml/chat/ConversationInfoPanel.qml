@@ -9,7 +9,7 @@ Rectangle {
     clip: true
     color: ThemeManager.surfaceColor
 
-    readonly property int quickActionWidth: Math.max(Theme.dp48, Math.min(Theme.dp(84), Math.floor((width - Theme.dp24 - Theme.dp6 * (quickActions.gridColumns - 1)) / quickActions.gridColumns)))
+    readonly property int quickActionWidth: Math.max(Theme.dp48, Math.min(Theme.dp(104), Math.floor((width - Theme.dp24 - Theme.dp6 * (quickActions.gridColumns - 1)) / quickActions.gridColumns)))
     readonly property list<var> ttlLabels: [I18n.t("Tắt", "Off"), I18n.t("1 ngày", "1 day"),
         I18n.t("7 ngày", "7 days"), I18n.t("14 ngày", "14 days")]
     readonly property list<var> noMemberAvatars: []
@@ -36,7 +36,9 @@ Rectangle {
 
         objectName: qa.name
         spacing: Theme.dp6
+        Layout.minimumWidth: root.quickActionWidth
         Layout.preferredWidth: root.quickActionWidth
+        Layout.maximumWidth: root.quickActionWidth
         Layout.alignment: Qt.AlignTop
 
         ZIconButton {
@@ -57,13 +59,14 @@ Rectangle {
         }
 
         ZHint {
+            objectName: "quickActionCaption"
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
+            font.weight: Font.Medium
             text: qa.caption
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             elide: Text.ElideRight
-            Layout.preferredHeight: Math.ceil(font.pixelSize * 2.8)
             verticalAlignment: Text.AlignTop
         }
     }
@@ -240,10 +243,12 @@ Rectangle {
                 GridLayout {
                     objectName: "infoQuickActions"
                     Layout.alignment: Qt.AlignHCenter
+                    Layout.leftMargin: Theme.dp12
+                    Layout.rightMargin: Theme.dp12
                     Layout.topMargin: Theme.dp8
                     Layout.bottomMargin: Theme.dp4
                     columns: quickActions.gridColumns
-                    rowSpacing: Theme.dp8
+                    rowSpacing: Theme.dp10
                     columnSpacing: Theme.dp6
 
                     Repeater {
@@ -274,6 +279,7 @@ Rectangle {
                         ZText {
                             Layout.fillWidth: true
                             text: I18n.t("Tin nhắn tự xóa", "Disappearing messages")
+                            font.pixelSize: Theme.fontCompact
                             font.weight: Font.DemiBold
                             wrapMode: Text.Wrap
                             Layout.minimumWidth: Theme.dp(90)

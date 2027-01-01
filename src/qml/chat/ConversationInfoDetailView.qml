@@ -88,6 +88,7 @@ Item {
                     visible: !detailView.searchOpen
                     Layout.fillWidth: true
                     text: detailView.info.sectionTitle + " (" + detailView.displayCount + ")"
+                    font.pixelSize: Theme.fontCompact
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }

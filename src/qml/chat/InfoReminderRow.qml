@@ -9,7 +9,7 @@ ZTile {
     property string reminderTitle: ""
     property real reminderTime: 0
     property int titleLines: 2
-    property int minimumHeight: 42
+    property int minimumHeight: 38
     property int contentPadding: 8
     property bool showTip: false
     readonly property string dueText: TextUtils.dueLabel(reminderRow.reminderTime, I18n.currentLanguage === "en")
@@ -30,16 +30,19 @@ ZTile {
         spacing: Theme.dp8
 
         ZIcon {
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: Theme.dp2
             name: "reminder"
-            size: 16
+            size: 13
             color: ThemeManager.iconColor
         }
         ColumnLayout {
             Layout.fillWidth: true
-            spacing: 0
+            spacing: Theme.dp(1)
             ZRichText {
                 Layout.fillWidth: true
                 source: reminderRow.reminderTitle
+                font.pixelSize: Theme.fontCaption
                 wrapMode: Text.WordWrap
                 maximumLineCount: reminderRow.titleLines
             }
@@ -47,13 +50,14 @@ ZTile {
                 Layout.fillWidth: true
                 visible: reminderRow.dueText !== ""
                 text: reminderRow.dueText
+                color: ThemeManager.mutedTextColor
             }
         }
         ZIconButton {
             id: removeButton
             Layout.preferredWidth: Theme.dp26
             Layout.preferredHeight: Theme.dp26
-            opacity: reminderRow.hovered || removeButton.activeFocus || InputActivity.touchActive ? 1 : 0
+            visible: reminderRow.hovered || removeButton.activeFocus || InputActivity.touchActive
             iconName: "trash"
             iconSize: 14
             iconColor: Theme.dangerText

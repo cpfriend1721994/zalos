@@ -74,13 +74,22 @@ void TileItem::stateChanged() {
 void TileItem::measure() {
     const qreal icon = m_iconName.isEmpty() ? 0.0 : ScenePaint::dp(m_iconSize);
     const qreal gap = icon > 0.0 && !m_text.isEmpty() ? m_itemSpacing : 0.0;
-    const ScenePaint::TextLine text(m_text, textFont(m_boldWhenSelected));
-    const ScenePaint::TextLine detail(m_detail, detailFont());
-    const qreal textWidth = m_text.isEmpty() ? 0.0 : text.naturalWidth();
-    const qreal textHeight = m_text.isEmpty() ? 0.0 : text.height();
-    const qreal detailHeight = m_detail.isEmpty() ? 0.0 : detail.height();
+    qreal textWidth = 0.0;
+    qreal textHeight = 0.0;
+    if (!m_text.isEmpty()) {
+        const ScenePaint::TextLine text(m_text, textFont(m_boldWhenSelected));
+        textWidth = text.naturalWidth();
+        textHeight = text.height();
+    }
+    qreal detailWidth = 0.0;
+    qreal detailHeight = 0.0;
+    if (!m_detail.isEmpty()) {
+        const ScenePaint::TextLine detail(m_detail, detailFont());
+        detailWidth = detail.naturalWidth();
+        detailHeight = detail.height();
+    }
     const qreal stack = textHeight + detailHeight;
-    const qreal wanted = icon + gap + qMax(textWidth, m_detail.isEmpty() ? 0.0 : detail.naturalWidth());
+    const qreal wanted = icon + gap + qMax(textWidth, detailWidth);
     setImplicitSize(qCeil(wanted + m_leftInset + m_rightInset), qCeil(qMax(icon, stack)));
 
     const qreal room = qMax(0.0, width() - m_leftInset - m_rightInset);

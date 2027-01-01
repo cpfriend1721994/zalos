@@ -92,7 +92,7 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression colorToken(QStringLiteral(R"re(\b(?:ThemeManager|Theme)\.(\w+)\b|\b\w+\.(hover)Color\(\))re"));
     const QRegularExpression textSizeBinding(QStringLiteral(R"re(\b(?:font\.pixelSize|fontPx|\w+Px|\w*[pP]ixelSize|textSize|titleSize|fontSize):\s*([^;}]+))re"));
     const QRegularExpression textSizeSource(QStringLiteral(R"re(Theme\.font[A-Z]\w+|\b\w+\.(?:font\.pixelSize|textSize|titleSize|titlePixelSize|fontSize)\b)re"));
-    const QRegularExpression textWeight(QStringLiteral(R"re(\bFont\.(?:Thin|ExtraLight|Light|Medium|Bold|ExtraBold|Black)\b|\bfont\.(?:bold|pointSize|pointSizeF|styleName|letterSpacing)\s*:)re"));
+    const QRegularExpression textWeight(QStringLiteral(R"re(\bFont\.(?:Thin|ExtraLight|Light|Bold|ExtraBold|Black)\b|\bfont\.(?:bold|pointSize|pointSizeF|styleName|letterSpacing)\s*:)re"));
     const QRegularExpression inkProperty(QStringLiteral(R"re(\b(?:textColor|iconColor|titleColor):[^;}]*\bTheme\.(?:zaloBlue|badgeRed|onlineGreen)\b)re"));
     const QRegularExpression inkOpen(QStringLiteral(R"re(^(\s*)(?:[\w.]+:\s*)?(?:Text|ZText|ZTitle|ZLinkText|ZIcon)\s*\{)re"));
     const QRegularExpression fillColor(QStringLiteral(R"re(\bcolor:[^;}]*\bTheme\.(?:zaloBlue|badgeRed|onlineGreen)\b)re"));
@@ -291,7 +291,7 @@ void TestQmlGates::qmlStyle() {
                     errors << QStringLiteral("%1: R28 fill color used for text or icon (use Theme.linkColor/dangerText/successText)").arg(where);
             }
             if (textWeight.match(line).hasMatch())
-                errors << QStringLiteral("%1: R27 text weight outside Normal/DemiBold, or a style set by hand").arg(where);
+                errors << QStringLiteral("%1: R27 text weight outside Normal/Medium/DemiBold, or a style set by hand").arg(where);
         }
     }
 

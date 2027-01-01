@@ -50,7 +50,7 @@ void ZaloClient::wireSettings() {
     connect(m_settings, &AppPreferences::interfaceScaleChanged, this, [this]() {
         auto* theme = Platform::ThemeManager::s_instance;
         if (theme) theme->setInterfaceScalePercent(m_settings->interfaceScale());
-        m_messageModel->setUiScale(theme ? theme->uiScale() : m_settings->interfaceScale() / 100.0);
+        m_messageModel->setUiScale(theme ? theme->uiScale() : Platform::ThemeManager::scaleFactorForPercent(m_settings->interfaceScale()));
     });
 }
 

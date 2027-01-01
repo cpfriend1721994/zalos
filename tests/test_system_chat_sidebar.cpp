@@ -1011,17 +1011,18 @@ private slots:
         for (const ConversationRowItem* row : {shortRow, longRow}) {
             const auto parts = row->layoutParts();
             QVERIFY(!parts.tagPill.isEmpty() && parts.labelIcon.isEmpty());
-            QVERIFY(parts.tagPill.width() <= 96.0);
+            QVERIFY(parts.tagPill.width() <= qreal(qRound(96.0 * themeMgr.uiScale())));
             QCOMPARE(parts.tagElided, parts.tagNaturalWidth + 8.0 > 96.0);
-            QCOMPARE(parts.tagPill.width(), qMin(parts.tagNaturalWidth + 8.0, 96.0));
+            QCOMPARE(parts.tagPill.width(), qMin<qreal>(parts.tagNaturalWidth + qRound(8.0 * themeMgr.uiScale()), qRound(96.0 * themeMgr.uiScale())));
         }
         QVERIFY(!shortRow->layoutParts().tagElided);
         QVERIFY(longRow->layoutParts().tagElided);
 
         const auto crowded = shortRow->layoutParts();
-        QCOMPARE(crowded.mentionBadge.size(), QSizeF(20.0, 20.0));
-        QVERIFY(crowded.unreadBadge.width() > 20.0);
-        QCOMPARE(crowded.unreadBadge.height(), 20.0);
+        const qreal badgeSide = qRound(20.0 * themeMgr.uiScale());
+        QCOMPARE(crowded.mentionBadge.size(), QSizeF(badgeSide, badgeSide));
+        QVERIFY(crowded.unreadBadge.width() > badgeSide);
+        QCOMPARE(crowded.unreadBadge.height(), badgeSide);
         const QList<QRectF> inOrder{crowded.avatar, crowded.subtitle, crowded.tagPill, crowded.mutedIcon,
                                     crowded.pinnedIcon, crowded.mentionBadge, crowded.unreadBadge};
         for (qsizetype i = 0; i < inOrder.size(); ++i) {
@@ -1046,7 +1047,7 @@ private slots:
         client.conversationModel()->setConversations({shortTag, longTag});
         QTRY_VERIFY(rowOf(longTag.id) && rowOf(longTag.id)->unreadCount() == 1);
         QTRY_COMPARE(rowOf(longTag.id)->badgeScale(), 1.0);
-        QCOMPARE(rowOf(longTag.id)->layoutParts().unreadBadge.size(), QSizeF(20.0, 20.0));
+        QCOMPARE(rowOf(longTag.id)->layoutParts().unreadBadge.size(), QSizeF(badgeSide, badgeSide));
         QVERIFY(rowOf(shortTag.id) != nullptr);
         QVERIFY(rowOf(shortTag.id)->layoutParts().unreadBadge.isEmpty());
         QVERIFY(rowOf(shortTag.id)->layoutParts().mentionBadge.isEmpty());
@@ -1301,7 +1302,7 @@ private slots:
         using Zalos::Core::Paint::ZScrollBarBase;
         ThemeManager themeMgr;
         const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
         QQuickWindow window;
         window.resize(400, 300);
 
@@ -1409,7 +1410,7 @@ private slots:
         using Zalos::Core::Paint::TileItem;
         ThemeManager themeMgr;
         const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
         QQuickWindow window;
         window.resize(400, 200);
         TileItem tile;
@@ -1507,7 +1508,7 @@ private slots:
         Zalos::Core::Platform::TextUtils sharedWords;
         ThemeManager themeMgr;
         const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
-        themeMgr.setInterfaceScalePercent(100);
+        themeMgr.setInterfaceScalePercent(90);
         QQuickWindow window;
         window.resize(400, 200);
         TileRowItem row;
@@ -1614,7 +1615,8 @@ private slots:
     void testCompactTileRowLaysOutFilesAndLinks() {
         using Zalos::Core::Paint::TileRowItem;
         ThemeManager themeMgr;
-        themeMgr.setInterfaceScalePercent(100);
+        const auto restore = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        themeMgr.setInterfaceScalePercent(90);
         QQuickWindow window;
         window.resize(300, 300);
         TileRowItem row;

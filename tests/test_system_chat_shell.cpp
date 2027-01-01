@@ -486,8 +486,8 @@ private slots:
         QTest::qWait(100);
         QCOMPARE(window->findChild<QQuickItem*>("conversationInfoPanel"), nullptr);
 
-        QVERIFY(window->minimumWidth() <= 360);
-        QVERIFY(window->minimumHeight() <= 420);
+        QVERIFY(window->minimumWidth() <= qCeil(360 * themeMgr.uiScale()));
+        QVERIFY(window->minimumHeight() <= qCeil(420 * themeMgr.uiScale()));
         const QList<QSize> sizes{{1920, 1080}, {960, 1080}, {1280, 720}, {640, 480}, {480, 1040}, {480, 540},
                                  {360, 720}, {360, 420}};
         auto visibleItem = [&](const char* name) {
@@ -813,7 +813,7 @@ private slots:
                 QVERIFY2(qAbs(panel->width() - size.width()) < 1.0, qPrintable(where));
                 QVERIFY2(visibleItem("infoBackButton"), qPrintable(where));
             } else {
-                QVERIFY2(panel->width() <= 320.5, qPrintable(where));
+                QVERIFY2(panel->width() <= 340.5 * themeMgr.uiScale(), qPrintable(where));
                 QVERIFY2(list->isVisible() && list->width() > 200, qPrintable(where));
             }
             window->grabWindow().save(QString(ZALOS_BUILD_DIR "/test_chat_info_%1x%2.png").arg(size.width()).arg(size.height()));

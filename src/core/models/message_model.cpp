@@ -690,7 +690,7 @@ QVariantMap MessageModel::getMessageById(const QString& msgId) const {
 }
 
 void MessageModel::setUiScale(qreal scale) {
-    const qreal clamped = qBound(0.8, scale, 1.5);
+    const qreal clamped = qBound(0.85, scale, 1.6);
     if (qAbs(clamped - m_uiScale) < 0.001) return;
     m_uiScale = clamped;
     m_richTextLru.clear();

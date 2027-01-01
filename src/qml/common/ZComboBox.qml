@@ -15,7 +15,8 @@ Item {
     property real chromeMinimumWidth: Theme.dp(160)
     property font font
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.fontBody
+    font.pixelSize: Theme.fontCompact
+    font.weight: Font.Medium
     property int modelRevision: 0
     readonly property int count: VariantRoles.modelCount(control.model) + (control.modelRevision * 0)
     readonly property string displayText: control.modelRevision >= 0 ? VariantRoles.modelTextAt(control.model, control.currentIndex, control.textRole) : ""

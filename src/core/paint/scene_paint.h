@@ -4,6 +4,7 @@
 
 #include <QColor>
 #include <QFont>
+#include <QGlyphRun>
 #include <QImage>
 #include <QList>
 #include <QRectF>
@@ -40,6 +41,12 @@ struct Cut {
     qreal radius{0.0};
 };
 
+struct GlyphRunSpan {
+    QGlyphRun run;
+    QPointF position;
+    QColor color;
+};
+
 class TextLine {
 public:
     TextLine(const QString& text, const QFont& font, qreal maxWidth = -1.0, Qt::TextElideMode elide = Qt::ElideRight);
@@ -72,6 +79,8 @@ qreal pixelRatio(const QQuickItem* item);
 QPointF snapPosition(const QPointF& position, qreal dpr);
 QPointF snapPosition(QQuickWindow* window, const QPointF& position);
 bool nativeText();
+bool usesSoftwareImageText(QQuickWindow* window);
+void addGlyphRuns(QSGNode* parent, QQuickWindow* window, QList<GlyphRunSpan> runs, const QRectF& bounds);
 QPointF centered(const QRectF& area, const QSizeF& size);
 QColor blend(const QColor& from, const QColor& to, qreal progress);
 

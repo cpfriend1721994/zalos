@@ -30,7 +30,7 @@ QFont shortcutFont() {
 }
 
 QFont MenuRowItem::labelFont() const {
-    return ScenePaint::textFont(TextRole::Body, m_strong ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::textFont(TextRole::Compact, m_strong ? QFont::DemiBold : QFont::Medium);
 }
 
 MenuRowItem::MenuRowItem(QQuickItem* parent) : PressableItem(parent) {
@@ -61,7 +61,7 @@ void MenuRowItem::setEntry(const MenuEntry& entry) {
 
 QFont MenuRowItem::captionFont() const {
     const bool caption = m_entry.kind == MenuEntry::Kind::Caption;
-    return ScenePaint::textFont(caption ? TextRole::Caption : TextRole::Body, QFont::DemiBold);
+    return ScenePaint::textFont(caption ? TextRole::Caption : TextRole::Compact, QFont::DemiBold);
 }
 
 MenuRowItem::Access MenuRowItem::access() const {

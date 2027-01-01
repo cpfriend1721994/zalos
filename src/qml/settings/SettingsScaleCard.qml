@@ -6,7 +6,7 @@ import Zalos
 Rectangle {
     id: scaleCard
     objectName: "interfaceScaleRow"
-    readonly property list<int> scaleMilestones: [80, 100, 125, 150]
+    readonly property list<int> scaleMilestones: [75, 100, 125, 150]
     Layout.fillWidth: true
     implicitHeight: scaleCol.implicitHeight + Theme.dp24
     radius: Theme.radiusMedium
@@ -110,7 +110,7 @@ Rectangle {
                 objectName: "interfaceScaleZoomOut"
                 iconName: "zoom_out"
                 iconSize: 18
-                enabled: ZaloClient.settings.interfaceScale > 80
+                enabled: ZaloClient.settings.interfaceScale > 75
                 opacity: enabled ? 1.0 : 0.4
                 tooltip: I18n.t("Thu nhỏ", "Zoom out")
                 onClicked: {
@@ -128,7 +128,7 @@ Rectangle {
                     objectName: "interfaceScaleSlider"
                     Layout.fillWidth: true
                     implicitHeight: Theme.dp24
-                    from: 80
+                    from: 75
                     to: 150
                     stepSize: 5
                     live: true
@@ -178,10 +178,10 @@ Rectangle {
                         }
 
                         Repeater {
-                            model: 15
+                            model: 16
                             Rectangle {
                                 required property int index
-                                readonly property real ratio: index / 14.0
+                                readonly property real ratio: index / 15.0
                                 x: Math.round(ratio * (scaleBackground.width - width))
                                 anchors.verticalCenter: scaleBackground.verticalCenter
                                 width: index % 5 === 0 ? Theme.dp3 : Theme.dp2
@@ -215,7 +215,7 @@ Rectangle {
                         Item {
                             id: milestoneItem
                             required property int modelData
-                            readonly property real posRatio: (modelData - 80) / 70.0
+                            readonly property real posRatio: (modelData - 75) / 75.0
                             readonly property bool isCurrent: Math.round(scaleSlider.value) === modelData
                             x: Math.max(0, Math.min(milestoneRow.width - width, posRatio * milestoneRow.width - width / 2))
                             width: milestoneLabel.implicitWidth + Theme.dp8

@@ -3279,6 +3279,8 @@ Window {
 
     void testMenuRowDrawsItsPartsAndReactsToTheMouse() {
         ThemeManager themeMgr;
+        themeMgr.setInterfaceScalePercent(90);
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
         QQuickWindow window;
         window.resize(400, 200);
         window.setColor(QColor(0x40, 0x60, 0x80));

@@ -329,7 +329,7 @@ void ThemeManager::setInterfaceScalePercent(int pct) {
 
 void ThemeManager::recomputeUiScale() {
     const int nextEff = m_configuredScale;
-    const qreal nextUi = nextEff / 100.0;
+    const qreal nextUi = scaleFactorForPercent(nextEff);
     const bool changed = (m_effectiveScale != nextEff) || (std::abs(m_uiScale - nextUi) > 0.0001);
     m_effectiveScale = nextEff;
     m_uiScale = nextUi;

@@ -36,7 +36,8 @@ ZTile {
         width: Math.max(0, segmentedOption.width - Theme.dp8)
         horizontalAlignment: Text.AlignHCenter
         text: segmentedOption.label
-        font.weight: segmentedOption.selected ? Font.DemiBold : Font.Normal
+        font.pixelSize: Theme.fontCompact
+        font.weight: segmentedOption.selected ? Font.DemiBold : Font.Medium
         color: segmentedOption.selected ? Theme.zaloBlueTonalText : ThemeManager.textColor
         wrapMode: Text.WordWrap
     }
