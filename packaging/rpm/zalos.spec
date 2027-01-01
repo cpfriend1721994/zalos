@@ -92,13 +92,13 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 %{_datadir}/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
 %{_datadir}/%{name}/fonts/TwemojiMozilla.ttf
-%{_datadir}/%{name}/fonts/OpenSans-Regular.ttf
-%{_datadir}/%{name}/fonts/OpenSans-Italic.ttf
-%{_datadir}/%{name}/fonts/OpenSans-SemiBold.ttf
-%{_datadir}/%{name}/fonts/OpenSans-SemiBoldItalic.ttf
-%{_datadir}/%{name}/fonts/OpenSans-Bold.ttf
-%{_datadir}/%{name}/fonts/OpenSans-BoldItalic.ttf
-%license %{_datadir}/%{name}/fonts/OpenSans-OFL.txt
+%{_datadir}/%{name}/fonts/NotoSans-Regular.ttf
+%{_datadir}/%{name}/fonts/NotoSans-Italic.ttf
+%{_datadir}/%{name}/fonts/NotoSans-SemiBold.ttf
+%{_datadir}/%{name}/fonts/NotoSans-SemiBoldItalic.ttf
+%{_datadir}/%{name}/fonts/NotoSans-Bold.ttf
+%{_datadir}/%{name}/fonts/NotoSans-BoldItalic.ttf
+%license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 
 %changelog

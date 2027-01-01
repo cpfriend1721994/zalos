@@ -713,6 +713,9 @@ private slots:
         const QStringList families = tm.availableFontFamilies();
         QVERIFY(!families.isEmpty());
         QVERIFY(!families.contains(fallback, Qt::CaseInsensitive));
+        QCOMPARE(tm.defaultFontName(), QStringLiteral("Noto Sans"));
+        QVERIFY(!families.contains(tm.defaultFontName(), Qt::CaseInsensitive));
+        QVERIFY(ThemeManager::usableFontChoice(tm.defaultFontName()).isEmpty());
         for (const char* alias : {"Sans Serif", "Serif", "Monospace", "Sans", "Mono"})
             QVERIFY2(!families.contains(QString::fromLatin1(alias), Qt::CaseInsensitive), alias);
         for (const QString& family : families) {

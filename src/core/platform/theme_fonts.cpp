@@ -159,18 +159,16 @@ QString ThemeManager::fallbackUiFamily() {
     if (!family.isEmpty()) return family;
     for (const QLatin1String face : {QLatin1String("Regular"), QLatin1String("Italic"), QLatin1String("SemiBold"),
                                      QLatin1String("SemiBoldItalic"), QLatin1String("Bold"), QLatin1String("BoldItalic")}) {
-        const QString path = findBundledFontPath(QStringLiteral("OpenSans-%1.ttf").arg(face));
+        const QString path = findBundledFontPath(QStringLiteral("NotoSans-%1.ttf").arg(face));
         const int id = path.isEmpty() ? -1 : QFontDatabase::addApplicationFont(path);
         const QStringList families = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
         if (family.isEmpty() && !families.isEmpty()) family = families.first();
     }
-    for (const QLatin1String name : {QLatin1String("Open Sans"), QLatin1String("Noto Sans")}) {
-        if (family.isEmpty()) family = installedFamilyName(name);
-    }
+    if (family.isEmpty()) family = installedFamilyName(QStringLiteral("Noto Sans"));
     return family.isEmpty() ? QGuiApplication::font().family() : family;
 }
 
-QString ThemeManager::defaultFontName() const {
+QString ThemeManager::defaultFontName() {
     QString name = fallbackUiFamily();
     if (name.startsWith(QLatin1String("Zalos "))) name.remove(0, 6);
     return name;
@@ -186,7 +184,8 @@ void ThemeManager::applyEmojiFallbackToFamily(const QString& family) {
 }
 
 QString ThemeManager::usableFontChoice(const QString& choice) {
-    return isUsableUiFamily(choice) ? installedFamilyName(choice) : QString();
+    const QString family = isUsableUiFamily(choice) ? installedFamilyName(choice) : QString();
+    return family.compare(defaultFontName(), Qt::CaseInsensitive) == 0 ? QString() : family;
 }
 
 void ThemeManager::applyFontChoice() {
@@ -221,6 +220,7 @@ QString ThemeManager::baseFontFamily(const QString& family, const QStringList& i
 QStringList ThemeManager::availableFontFamilies() {
     if (!m_availableFontFamilies.isEmpty()) return m_availableFontFamilies;
     const QString defaultFamily = fallbackUiFamily();
+    const QString defaultName = defaultFontName();
     QStringList installed;
     QSet<QString> installedLower;
     const QStringList families = QFontDatabase::families();
@@ -249,7 +249,7 @@ QStringList ThemeManager::availableFontFamilies() {
                                                "system-ui", "cursive", "fantasy", "emoji", "math"};
     QStringList out;
     for (const QString& name : installed) {
-        if (name.compare(defaultFamily, Qt::CaseInsensitive) == 0 || kGenericAliases.contains(name.toLower())) continue;
+        if (name.compare(defaultFamily, Qt::CaseInsensitive) == 0 || name.compare(defaultName, Qt::CaseInsensitive) == 0 || kGenericAliases.contains(name.toLower())) continue;
         if (!isBaseFamily(name)) continue;
         if (isEmojiOrSymbolFamily(name)) continue;
         const QList<QFontDatabase::WritingSystem> systems = QFontDatabase::writingSystems(name);

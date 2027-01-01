@@ -203,7 +203,7 @@ public:
     QString fontChoice() const { return m_fontChoice; }
     void setFontChoice(const QString& choice);
     QString defaultFontFamily() const { return fallbackUiFamily(); }
-    QString defaultFontName() const;
+    static QString defaultFontName();
     QString emojiFontFamily() const { return registerEmojiFallbackFont(); }
     Q_INVOKABLE QStringList availableFontFamilies();
     static QString baseFontFamily(const QString& family, const QStringList& installed);
