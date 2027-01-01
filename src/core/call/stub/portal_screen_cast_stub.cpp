@@ -130,16 +130,6 @@ bool PortalScreenCast::admitFrame(qint64) {
     return false;
 }
 
-void PortalScreenCast::handleStreamParamChanged(quint32, const void*) {}
-
-void PortalScreenCast::handleStreamStateChanged(int, const char*) {}
-
-void PortalScreenCast::handleStreamAddBuffer(void*) {}
-
-void PortalScreenCast::handleStreamRemoveBuffer(void*) {}
-
-void PortalScreenCast::handleStreamProcess() {}
-
 void PortalScreenCast::onPortalResponse(uint, const QVariantMap&) {}
 
 void PortalScreenCast::callCreateSession() {}

@@ -188,8 +188,7 @@ void PollBoard::applyVote(qint64 pollId, const QList<int>& ids, const QJsonArray
 void PollBoard::share(qint64 pollId) {
     ZaloSession* s = session();
     if (!s || pollId <= 0) return;
-    s->sharePoll(pollId, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không chia sẻ được bình chọn: ", "Failed to share poll: ", error, code); return; }
+    s->sharePoll(pollId, orFail("Không chia sẻ được bình chọn: ", "Failed to share poll: ", [this]() {
         notice(t("Đã chia sẻ bình chọn vào nhóm", "Poll shared to the group"));
     }));
 }

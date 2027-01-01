@@ -44,12 +44,6 @@ public:
     void setMaxFrameRate(int fps);
     bool admitFrame(qint64 nowMs);
 
-    void handleStreamParamChanged(quint32 id, const void* param);
-    void handleStreamStateChanged(int state, const char* error);
-    void handleStreamAddBuffer(void* buf);
-    void handleStreamRemoveBuffer(void* buf);
-    void handleStreamProcess();
-
 signals:
     void started();
     void cancelled();

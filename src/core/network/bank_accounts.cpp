@@ -141,18 +141,17 @@ void BankAccounts::update(int accountId, int bin, const QString& accountNumber, 
     ZaloSession* s = session();
     const QString digits = keepDigits(accountNumber);
     if (!s || accountId <= 0 || bin <= 0 || digits.isEmpty() || rejectDuplicate(bin, digits, accountId)) return;
-    s->updateBankAccount(accountId, bin, digits, holder.trimmed(), whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể cập nhật tài khoản: ", "Could not update account: ", error, code); return; }
-        refresh();
-        notice(t("Đã cập nhật tài khoản ngân hàng", "Bank account updated"));
-    }));
+    s->updateBankAccount(accountId, bin, digits, holder.trimmed(),
+        orFail("Không thể cập nhật tài khoản: ", "Could not update account: ", [this]() {
+            refresh();
+            notice(t("Đã cập nhật tài khoản ngân hàng", "Bank account updated"));
+        }));
 }
 
 void BankAccounts::remove(int accountId, bool isDefault) {
     ZaloSession* s = session();
     if (!s || accountId <= 0) return;
-    s->deleteBankAccount(accountId, isDefault, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể xóa tài khoản: ", "Could not delete account: ", error, code); return; }
+    s->deleteBankAccount(accountId, isDefault, orFail("Không thể xóa tài khoản: ", "Could not delete account: ", [this]() {
         refresh();
         notice(t("Đã xóa tài khoản ngân hàng", "Bank account deleted"));
     }));

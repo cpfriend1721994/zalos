@@ -317,24 +317,4 @@ void PortalScreenCast::teardownPipeWire() {
     m_stream.teardown();
 }
 
-void PortalScreenCast::handleStreamAddBuffer(void* rawBuf) {
-    m_stream.handleAddBuffer(rawBuf);
-}
-
-void PortalScreenCast::handleStreamRemoveBuffer(void* rawBuf) {
-    m_stream.handleRemoveBuffer(rawBuf);
-}
-
-void PortalScreenCast::handleStreamParamChanged(quint32 id, const void* param) {
-    m_stream.handleParamChanged(id, param);
-}
-
-void PortalScreenCast::handleStreamStateChanged(int state, const char* error) {
-    m_stream.handleStateChanged(state, error);
-}
-
-void PortalScreenCast::handleStreamProcess() {
-    m_stream.handleProcess();
-}
-
 }

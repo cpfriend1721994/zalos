@@ -11,6 +11,96 @@
 #include "core/media/voice_recorder.h"
 #include "core/network/zalo_api_client.h"
 #include "core/network/zalo_session.h"
+#include "core/network/group_admin.h"
+#include "core/network/quick_messages.h"
+#include "core/network/user_profile.h"
+#include "core/views/bank_views.h"
+#include "test_support_loopback.h"
+
+#include <QNetworkReply>
+
+namespace {
+
+class ToLoopback : public QNetworkAccessManager {
+public:
+    QString base;
+
+protected:
+    QNetworkReply* createRequest(Operation op, const QNetworkRequest& request, QIODevice* body) override {
+        QNetworkRequest local(request);
+        local.setUrl(QUrl(base + request.url().path()));
+        return QNetworkAccessManager::createRequest(op, local, body);
+    }
+};
+
+bool settled(const QNetworkAccessManager& network) { return network.findChildren<QNetworkReply*>().isEmpty(); }
+
+QByteArray pngOf(const QColor& color) {
+    QImage image(300, 300, QImage::Format_ARGB32);
+    image.fill(color);
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    return bytes;
+}
+
+QByteArray redirectTo(const QByteArray& url) {
+    return "HTTP/1.1 302 Found\r\nLocation: " + url + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+}
+
+struct ServiceRig {
+    explicit ServiceRig(TestSupport::LoopbackApi& api) : session(&network, &cookies) {
+        session.setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+    }
+    void fill(ServiceHooks& hooks) {
+        hooks.session = [this]() { return &session; };
+        hooks.notice = [this](const QString& text) { notices << text; };
+        hooks.friendlyError = [](const QString&, int code) { return QString::number(code); };
+        hooks.tr = [](const QString&, const QString& en) { return en; };
+    }
+
+    QNetworkAccessManager network;
+    SessionCookieJar cookies;
+    ZaloSession session;
+    QStringList notices;
+};
+
+struct MyQrRig {
+    MyQrRig() : api([this](const TestSupport::LoopbackApi::Request& r) { return answer(r.target); }), service(api), profile(hooks()) {
+        pictures.base = api.baseUrl();
+        profile.useQrNetworkForTesting(&pictures);
+    }
+    UserProfile::Hooks hooks() {
+        UserProfile::Hooks out;
+        service.fill(out);
+        out.account = [this]() { return UserProfile::Account{QStringLiteral("u-me"), {}, QStringLiteral("Fixture User"), avatarUrl, {}}; };
+        return out;
+    }
+    QByteArray answer(const QString& target) const {
+        if (target.contains(QLatin1String("mget-qr")))
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"u-me", "https://203.0.113.7/qr.png"}});
+        return files.value(target);
+    }
+    bool load() {
+        const int asked = api.count(QStringLiteral("/qr.png"));
+        profile.loadMyQr();
+        return QTest::qWaitFor([&]() { return api.count(QStringLiteral("/qr.png")) > asked && settled(pictures); }, 5000);
+    }
+    QColor center() {
+        const QImage image = profile.myQrImage();
+        return image.isNull() ? QColor() : image.pixelColor(image.width() / 2, image.height() / 2);
+    }
+
+    QHash<QString, QByteArray> files;
+    QString avatarUrl{QStringLiteral("https://203.0.113.7/avatar.png")};
+    TestSupport::LoopbackApi api;
+    ServiceRig service;
+    ToLoopback pictures;
+    UserProfile profile;
+};
+
+}
 
 class TestSystemChatNetwork : public QObject {
     Q_OBJECT
@@ -579,6 +669,145 @@ private slots:
         QCOMPARE(statusSpy.count(), 0);
         client.presence()->handlePush(QStringLiteral("u-current"), 0, 1);
         QCOMPARE(statusSpy.count(), 1);
+    }
+
+    void testMyQrShowsTheDownloadedPictures() {
+        MyQrRig rig;
+        rig.files = {{"/avatar.png", pngOf(Qt::red)}, {"/qr.png", redirectTo("https://203.0.113.7/moved.png")}, {"/moved.png", pngOf(Qt::white)}};
+        QVERIFY(rig.load());
+        QCOMPARE(rig.api.count(QStringLiteral("/moved.png")), 1);
+        QVERIFY(!rig.profile.myQr()->imageUrl().isEmpty());
+        QCOMPARE(rig.center(), QColor(Qt::red));
+        QCOMPARE(rig.service.notices, QStringList());
+    }
+
+    void testMyQrFailuresAreSilentForTheAvatarOnly() {
+        const QStringList failed{QStringLiteral("Couldn't load the QR code")};
+        const QByteArray tooBig = pngOf(Qt::red) + QByteArray(2 * 1024 * 1024, '\0');
+        const QByteArray missing("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        const QList<QByteArray> broken{tooBig, missing, QByteArray("words"), redirectTo("http://127.0.0.1/inside.png")};
+        for (const QByteArray& bad : broken) {
+            MyQrRig rig;
+            rig.files = {{"/avatar.png", bad}, {"/qr.png", pngOf(Qt::white)}};
+            QVERIFY(rig.load());
+            QVERIFY(!rig.profile.myQr()->imageUrl().isEmpty());
+            QVERIFY(rig.center() != QColor(Qt::red));
+            QCOMPARE(rig.service.notices, QStringList());
+
+            MyQrRig other;
+            other.files = {{"/avatar.png", pngOf(Qt::red)}, {"/qr.png", bad}};
+            QVERIFY(other.load());
+            QVERIFY(other.profile.myQr()->imageUrl().isEmpty());
+            QCOMPARE(other.service.notices, failed);
+            QCOMPARE(other.api.count(QStringLiteral("/inside.png")), 0);
+        }
+    }
+
+    void testMyQrAnswersAfterLogoutAreDroppedAndReleased() {
+        MyQrRig rig;
+        rig.profile.loadMyQr();
+        QTRY_COMPARE(rig.api.held(), 2);
+        rig.profile.reset();
+        rig.api.answerHeld(pngOf(Qt::red));
+        QTRY_VERIFY(settled(rig.pictures));
+        QVERIFY(rig.profile.myQr()->imageUrl().isEmpty());
+        QCOMPARE(rig.service.notices, QStringList());
+    }
+
+    void testMyQrKeepsTheNewestAvatar() {
+        MyQrRig rig;
+        rig.files = {{"/newer.png", pngOf(Qt::green)}, {"/qr.png", pngOf(Qt::white)}};
+        rig.profile.loadMyQr();
+        QTRY_COMPARE(rig.api.held(), 1);
+        rig.avatarUrl = QStringLiteral("https://203.0.113.7/newer.png");
+        rig.profile.loadMyQr();
+        QTRY_COMPARE(rig.center(), QColor(Qt::green));
+        rig.api.answerHeld(pngOf(Qt::red));
+        QTRY_VERIFY(settled(rig.pictures));
+        QCOMPARE(rig.center(), QColor(Qt::green));
+    }
+
+    void testQuickMessagesReloadOrReportTheFailure() {
+        bool failing = false;
+        TestSupport::LoopbackApi api([&failing](const TestSupport::LoopbackApi::Request&) {
+            return failing ? TestSupport::jsonEnvelope(114) : TestSupport::jsonEnvelope(0, QJsonObject{});
+        });
+        ServiceRig rig(api);
+        ServiceHooks hooks;
+        rig.fill(hooks);
+        QuickMessages quick(hooks);
+        const QString list = QStringLiteral("/api/quickmessage/list");
+        quick.create(QStringLiteral("hi"), QStringLiteral("fixture words"));
+        QTRY_COMPARE(api.count(list), 1);
+        quick.update(7, QStringLiteral("hi"), QStringLiteral("fixture words"));
+        QTRY_COMPARE(api.count(list), 2);
+        quick.remove(7);
+        QTRY_COMPARE(api.count(list), 3);
+        QTRY_VERIFY(settled(rig.network));
+        QCOMPARE(rig.notices, QStringList());
+
+        failing = true;
+        quick.create(QStringLiteral("hi"), QStringLiteral("fixture words"));
+        QTRY_COMPARE(rig.notices, QStringList{QStringLiteral("Couldn't create quick message: 114")});
+        quick.update(7, QStringLiteral("hi"), QStringLiteral("fixture words"));
+        QTRY_COMPARE(rig.notices.value(1), QStringLiteral("Couldn't update quick message: 114"));
+        quick.remove(7);
+        QTRY_COMPARE(rig.notices.value(2), QStringLiteral("Couldn't delete quick message: 114"));
+        QCOMPARE(api.count(list), 3);
+
+        api.setResponder([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        for (const int code : {0, 114}) {
+            quick.remove(7);
+            QTRY_COMPARE(api.held(), 1);
+            quick.reset();
+            api.answerHeld(TestSupport::jsonEnvelope(code));
+            QTRY_VERIFY(settled(rig.network));
+        }
+        QCOMPARE(rig.notices.size(), 3);
+        QCOMPARE(api.count(list), 3);
+    }
+
+    void testGroupAdminEditsReportEachFailure() {
+        bool failing = false;
+        TestSupport::LoopbackApi api([&failing](const TestSupport::LoopbackApi::Request&) {
+            if (failing) return TestSupport::jsonEnvelope(114);
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"link", "https://zalo.me/g/fixture01"}, {"enabled", 0},
+                                                            {"grid_message_map", QJsonObject{{"g-1", QJsonObject{{"error_code", 0}}}}}});
+        });
+        ServiceRig rig(api);
+        GroupAdmin::Hooks hooks;
+        rig.fill(hooks);
+        QStringList changed;
+        hooks.groupChanged = [&changed](const QString& id) { changed << id; };
+        GroupAdmin admin(hooks);
+        const QString group = QStringLiteral("g-1");
+        const QString member = QStringLiteral("u-peer");
+        const QList<std::function<void()>> edits{
+            [&]() { admin.copyLinkFor(group); },
+            [&]() { admin.inviteToGroups(member, {group}); },
+            [&]() { admin.setBlocked(group, member, true); },
+            [&]() { admin.setBlocked(group, member, false); },
+            [&]() { admin.setGroupDeputy(group, member, true); },
+            [&]() { admin.setGroupDeputy(group, member, false); },
+        };
+        const auto run = [&]() {
+            rig.notices.clear();
+            for (const auto& edit : edits) {
+                const qsizetype before = rig.notices.size();
+                edit();
+                if (!QTest::qWaitFor([&]() { return rig.notices.size() > before; }, 3000)) rig.notices << QStringLiteral("silent");
+            }
+            return rig.notices;
+        };
+        QCOMPARE(run(), QStringList({QStringLiteral("The group link is off"), QStringLiteral("Added to 1 group(s)"),
+                                     QStringLiteral("Blocked from the group"), QStringLiteral("Unblocked"),
+                                     QStringLiteral("Deputy added"), QStringLiteral("Deputy removed")}));
+        QCOMPARE(changed, QStringList({group, group, group}));
+        failing = true;
+        QCOMPARE(run(), QStringList({QStringLiteral("Could not get the group link: 114"), QStringLiteral("Could not add to the groups: 114"),
+                                     QStringLiteral("Could not block the member: 114"), QStringLiteral("Could not unblock: 114"),
+                                     QStringLiteral("Could not add deputy: 114"), QStringLiteral("Could not remove deputy: 114")}));
+        QCOMPARE(changed.size(), 3);
     }
 };
 

@@ -152,8 +152,7 @@ void FriendRequests::settle(const QString& uid) {
 void FriendRequests::accept(const QString& uid) {
     ZaloSession* s = session();
     if (!s || uid.isEmpty()) return;
-    s->acceptFriendRequest(uid, whileCurrent([this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không đồng ý kết bạn được: ", "Couldn't accept the request: ", error, code); return; }
+    s->acceptFriendRequest(uid, orFail("Không đồng ý kết bạn được: ", "Couldn't accept the request: ", [this, uid]() {
         notice(t("Đã trở thành bạn bè.", "You are now friends."));
         settle(uid);
         emit accepted(uid);
@@ -163,8 +162,7 @@ void FriendRequests::accept(const QString& uid) {
 void FriendRequests::reject(const QString& uid) {
     ZaloSession* s = session();
     if (!s || uid.isEmpty()) return;
-    s->rejectFriendRequest(uid, whileCurrent([this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không từ chối được lời mời: ", "Couldn't decline the request: ", error, code); return; }
+    s->rejectFriendRequest(uid, orFail("Không từ chối được lời mời: ", "Couldn't decline the request: ", [this, uid]() {
         settle(uid);
         emit rejected(uid);
     }));
@@ -197,8 +195,7 @@ void FriendRequests::refreshSent() {
 void FriendRequests::cancelSent(const QString& uid) {
     ZaloSession* s = session();
     if (!s || uid.isEmpty()) return;
-    s->undoFriendRequest(uid, whileCurrent([this, uid](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể thu hồi lời mời: ", "Couldn't cancel the request: ", error, code); return; }
+    s->undoFriendRequest(uid, orFail("Không thể thu hồi lời mời: ", "Couldn't cancel the request: ", [this, uid]() {
         emit cancelled(uid);
         notice(t("Đã thu hồi lời mời kết bạn", "Friend request cancelled"));
         refreshSent();
@@ -239,8 +236,7 @@ void FriendRequests::dropGroupInvite(const QString& groupId) {
 void FriendRequests::joinGroup(const QString& groupId) {
     ZaloSession* s = session();
     if (!s || groupId.isEmpty()) return;
-    s->joinGroupInviteBox(groupId, whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể tham gia nhóm: ", "Could not join group: ", error, code); return; }
+    s->joinGroupInviteBox(groupId, orFail("Không thể tham gia nhóm: ", "Could not join group: ", [this, groupId]() {
         dropGroupInvite(groupId);
         emit groupJoined();
         notice(t("Đã tham gia nhóm", "Joined group"));
@@ -250,11 +246,11 @@ void FriendRequests::joinGroup(const QString& groupId) {
 void FriendRequests::deleteGroupInvite(const QString& groupId, bool blockFuture) {
     ZaloSession* s = session();
     if (!s || groupId.isEmpty()) return;
-    s->deleteGroupInviteBox({groupId}, blockFuture, whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể xóa lời mời nhóm: ", "Could not delete group invite: ", error, code); return; }
-        dropGroupInvite(groupId);
-        notice(t("Đã xóa lời mời nhóm", "Group invite removed"));
-    }));
+    s->deleteGroupInviteBox({groupId}, blockFuture,
+        orFail("Không thể xóa lời mời nhóm: ", "Could not delete group invite: ", [this, groupId]() {
+            dropGroupInvite(groupId);
+            notice(t("Đã xóa lời mời nhóm", "Group invite removed"));
+        }));
 }
 
 QVariantList FriendRequests::recommendations() const {

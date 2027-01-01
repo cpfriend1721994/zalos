@@ -207,11 +207,7 @@ void ReminderBoard::respond(int response) {
     if (!s || reminderId.isEmpty() || !m_detail.value("isGroup").toBool()) return;
     if (response != 1 && response != 2) return;
     s->respondReminder(conv, reminderId, response,
-        whileCurrent([this, reminderId, conv, response](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) {
-                failNotice("Không gửi được phản hồi: ", "Couldn't send your answer: ", error, code);
-                return;
-            }
+        orFail("Không gửi được phản hồi: ", "Couldn't send your answer: ", [this, reminderId, conv, response]() {
             notice(response == 1 ? t("Bạn đã tham gia nhắc hẹn", "You joined the reminder")
                                  : t("Bạn đã từ chối nhắc hẹn", "You declined the reminder"));
             if (isDetail(reminderId)) {
@@ -227,8 +223,7 @@ void ReminderBoard::edit(const QString& reminderId, const QString& title, qint64
     const QString conv = conversation();
     if (!s || conv.isEmpty() || reminderId.isEmpty() || title.trimmed().isEmpty()) return;
     s->editReminder(conv, m_hooks.isGroup(conv), reminderId, title.trimmed(), emoji, startTimeMs, repeat,
-        whileCurrent([this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) { failNotice("Không thể sửa nhắc hẹn: ", "Couldn't edit reminder: ", error, code); return; }
+        orFail("Không thể sửa nhắc hẹn: ", "Couldn't edit reminder: ", [this, conv]() {
             notice(t("Đã cập nhật nhắc hẹn", "Reminder updated"));
             reloadIfOpen(conv);
         }));
@@ -239,8 +234,7 @@ void ReminderBoard::create(const QString& title, qint64 startTimeMs, const QStri
     const QString conv = conversation();
     if (!s || conv.isEmpty() || title.trimmed().isEmpty()) return;
     s->createReminder(conv, m_hooks.isGroup(conv), title.trimmed(), emoji, startTimeMs, repeat,
-        whileCurrent([this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) { failNotice("Không thể tạo nhắc hẹn: ", "Couldn't create reminder: ", error, code); return; }
+        orFail("Không thể tạo nhắc hẹn: ", "Couldn't create reminder: ", [this, conv]() {
             notice(t("Đã tạo nhắc hẹn", "Reminder created"));
             reloadIfOpen(conv);
         }));
@@ -266,8 +260,7 @@ void ReminderBoard::remove(const QString& reminderId) {
     const QString conv = conversation();
     if (!s || conv.isEmpty() || reminderId.isEmpty()) return;
     s->removeReminder(conv, m_hooks.isGroup(conv), reminderId,
-        whileCurrent([this, conv, reminderId](bool ok, const QJsonValue&, const QString& error, int code) {
-            if (!ok) { failNotice("Không thể xóa nhắc hẹn: ", "Couldn't delete reminder: ", error, code); return; }
+        orFail("Không thể xóa nhắc hẹn: ", "Couldn't delete reminder: ", [this, conv, reminderId]() {
             reloadIfOpen(conv);
             if (isDetail(reminderId)) closeDetail();
         }));

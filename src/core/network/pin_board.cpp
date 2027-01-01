@@ -216,8 +216,7 @@ void PinBoard::createNote(const QString& title) {
         notice(t("Ghi chú chỉ dùng trong nhóm", "Notes are only available in groups"));
         return;
     }
-    s->createNote(conv, title.trimmed(), true, whileCurrent([this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể tạo ghi chú: ", "Couldn't create note: ", error, code); return; }
+    s->createNote(conv, title.trimmed(), true, orFail("Không thể tạo ghi chú: ", "Couldn't create note: ", [this, conv]() {
         notice(t("Đã tạo ghi chú", "Note created"));
         if (conv == m_current) reload();
     }));
@@ -227,8 +226,7 @@ void PinBoard::editNote(const QString& topicId, const QString& title) {
     ZaloSession* s = session();
     const QString conv = m_current;
     if (!s || conv.isEmpty() || topicId.isEmpty() || title.trimmed().isEmpty() || !isGroup(conv)) return;
-    s->editNote(conv, topicId, title.trimmed(), whileCurrent([this, conv](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) { failNotice("Không thể sửa ghi chú: ", "Couldn't edit note: ", error, code); return; }
+    s->editNote(conv, topicId, title.trimmed(), orFail("Không thể sửa ghi chú: ", "Couldn't edit note: ", [this, conv]() {
         notice(t("Đã cập nhật ghi chú", "Note updated"));
         if (conv == m_current) reload();
     }));

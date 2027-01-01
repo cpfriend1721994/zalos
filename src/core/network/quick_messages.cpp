@@ -43,13 +43,7 @@ void QuickMessages::create(const QString& keyword, const QString& text) {
     const QString k = keyword.trimmed();
     const QString body = text.trimmed();
     if (!s || k.isEmpty() || body.isEmpty()) return;
-    s->createQuickMessage(k, body, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) {
-            failNotice("Không thể tạo tin nhắn nhanh: ", "Couldn't create quick message: ", error, code);
-            return;
-        }
-        load();
-    }));
+    s->createQuickMessage(k, body, orFail("Không thể tạo tin nhắn nhanh: ", "Couldn't create quick message: ", [this]() { load(); }));
 }
 
 void QuickMessages::update(qint64 id, const QString& keyword, const QString& text) {
@@ -57,11 +51,7 @@ void QuickMessages::update(qint64 id, const QString& keyword, const QString& tex
     const QString k = keyword.trimmed();
     const QString body = text.trimmed();
     if (!s || id <= 0 || k.isEmpty() || body.isEmpty()) return;
-    s->updateQuickMessage(id, k, body, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) {
-            failNotice("Không thể cập nhật tin nhắn nhanh: ", "Couldn't update quick message: ", error, code);
-            return;
-        }
+    s->updateQuickMessage(id, k, body, orFail("Không thể cập nhật tin nhắn nhanh: ", "Couldn't update quick message: ", [this]() {
         load();
     }));
 }
@@ -69,13 +59,7 @@ void QuickMessages::update(qint64 id, const QString& keyword, const QString& tex
 void QuickMessages::remove(qint64 id) {
     ZaloSession* s = session();
     if (!s || id <= 0) return;
-    s->deleteQuickMessage(id, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) {
-            failNotice("Không thể xóa tin nhắn nhanh: ", "Couldn't delete quick message: ", error, code);
-            return;
-        }
-        load();
-    }));
+    s->deleteQuickMessage(id, orFail("Không thể xóa tin nhắn nhanh: ", "Couldn't delete quick message: ", [this]() { load(); }));
 }
 
 }

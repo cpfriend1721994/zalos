@@ -121,11 +121,7 @@ void GroupAdmin::copyLinkFor(const QString& groupId) {
         notice(t("Cần kết nối tới Zalo để sao chép link nhóm", "Connect to Zalo to copy the group link"));
         return;
     }
-    s->fetchGroupLink(groupId, whileCurrent([this](bool ok, const QJsonValue& data, const QString& e, int code) {
-        if (!ok) {
-            notice(t("Không lấy được link nhóm: ", "Could not get the group link: ") + err(e, code));
-            return;
-        }
+    s->fetchGroupLink(groupId, orFail("Không lấy được link nhóm: ", "Could not get the group link: ", [this](const QJsonValue& data) {
         const QJsonObject o = data.toObject();
         const QString link = o.value("link").toString();
         if (o.value("enabled").toInt() != 1 || link.isEmpty()) {
@@ -455,14 +451,11 @@ void GroupAdmin::reviewAll(bool approve) {
     QStringList ids;
     for (const QVariant& v : std::as_const(m_pending)) ids << v.toMap().value("id").toString();
     const QString groupId = m_groupId;
-    s->reviewPendingMembers(groupId, ids, approve, whileCurrent([this, groupId, approve](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!ok) {
-            notice(t("Không xử lý được yêu cầu tham gia: ", "Could not handle the join requests: ") + err(e, code));
-            return;
-        }
-        if (approve && m_hooks.groupChanged) m_hooks.groupChanged(groupId);
-        if (groupId == m_groupId) loadPending();
-    }));
+    s->reviewPendingMembers(groupId, ids, approve,
+        orFail("Không xử lý được yêu cầu tham gia: ", "Could not handle the join requests: ", [this, groupId, approve]() {
+            if (approve && m_hooks.groupChanged) m_hooks.groupChanged(groupId);
+            if (groupId == m_groupId) loadPending();
+        }));
 }
 
 void GroupAdmin::loadBlocked() {
@@ -502,12 +495,8 @@ void GroupAdmin::setBlocked(const QString& groupId, const QString& memberId, boo
     ZaloSession* s = session();
     if (!s || groupId.isEmpty() || memberId.isEmpty()) return;
     s->setMembersBlocked(groupId, {memberId}, blocked,
-        whileCurrent([this, groupId, memberId, blocked](bool ok, const QJsonValue&, const QString& e, int code) {
-            if (!ok) {
-                notice((blocked ? t("Không chặn được thành viên: ", "Could not block the member: ")
-                                : t("Không bỏ chặn được: ", "Could not unblock: ")) + err(e, code));
-                return;
-            }
+        orFail(blocked ? "Không chặn được thành viên: " : "Không bỏ chặn được: ",
+               blocked ? "Could not block the member: " : "Could not unblock: ", [this, groupId, blocked]() {
             notice(blocked ? t("Đã chặn khỏi nhóm", "Blocked from the group")
                            : t("Đã bỏ chặn", "Unblocked"));
             if (m_hooks.groupChanged) m_hooks.groupChanged(groupId);
@@ -631,22 +620,19 @@ QStringList GroupAdmin::invitedGroups(const QJsonObject& data, QStringList* fail
 void GroupAdmin::inviteToGroups(const QString& userId, const QStringList& groupIds) {
     ZaloSession* s = session();
     if (!s || userId.isEmpty() || groupIds.isEmpty()) return;
-    s->inviteToGroups(userId, groupIds, whileCurrent([this, groupIds](bool ok, const QJsonValue& data, const QString& e, int code) {
-        if (!ok) {
-            notice(t("Không thêm được vào nhóm: ", "Could not add to the groups: ") + err(e, code));
-            return;
-        }
-        QStringList failed;
-        const QStringList done = invitedGroups(data.toObject(), &failed);
-        for (const QString& id : done) {
-            if (m_hooks.groupChanged) m_hooks.groupChanged(id);
-        }
-        if (failed.isEmpty())
-            notice(t("Đã thêm vào %1 nhóm", "Added to %1 group(s)").arg(done.isEmpty() ? groupIds.size() : done.size()));
-        else
-            notice(t("Đã thêm vào %1 nhóm, %2 nhóm không thêm được", "Added to %1 group(s), %2 failed")
-                       .arg(done.size()).arg(failed.size()));
-    }));
+    s->inviteToGroups(userId, groupIds,
+        orFail("Không thêm được vào nhóm: ", "Could not add to the groups: ", [this, groupIds](const QJsonValue& data) {
+            QStringList failed;
+            const QStringList done = invitedGroups(data.toObject(), &failed);
+            for (const QString& id : done) {
+                if (m_hooks.groupChanged) m_hooks.groupChanged(id);
+            }
+            if (failed.isEmpty())
+                notice(t("Đã thêm vào %1 nhóm", "Added to %1 group(s)").arg(done.isEmpty() ? groupIds.size() : done.size()));
+            else
+                notice(t("Đã thêm vào %1 nhóm, %2 nhóm không thêm được", "Added to %1 group(s), %2 failed")
+                           .arg(done.size()).arg(failed.size()));
+        }));
 }
 
 void GroupAdmin::setMemberForm(bool busy, const QString& error) {
@@ -712,11 +698,7 @@ void GroupAdmin::changeGroupName(const QString& groupId, const QString& newName)
         failNotice("Không đổi được tên nhóm: ", "Failed to rename group: ", QStringLiteral("not_logged_in"));
         return;
     }
-    s->changeGroupName(groupId, name, whileCurrent([this, groupId, name](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!ok) {
-            failNotice("Không đổi được tên nhóm: ", "Failed to rename group: ", e, code);
-            return;
-        }
+    s->changeGroupName(groupId, name, orFail("Không đổi được tên nhóm: ", "Failed to rename group: ", [this, groupId, name]() {
         emit groupRenamed(groupId, name);
         notice(t("Đã đổi tên nhóm thành công", "Group name updated successfully"));
     }));
@@ -731,14 +713,11 @@ void GroupAdmin::changeGroupDescription(const QString& groupId, const QString& d
         return;
     }
     const QString name = m_hooks.groupName ? m_hooks.groupName(groupId) : QString();
-    s->updateGroupInfo(groupId, name, clean, whileCurrent([this, groupId, clean](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!ok) {
-            failNotice("Không đổi được mô tả nhóm: ", "Failed to change the group description: ", e, code);
-            return;
-        }
-        emit groupDescribed(groupId, clean);
-        notice(t("Đã cập nhật mô tả nhóm", "Group description updated"));
-    }));
+    s->updateGroupInfo(groupId, name, clean,
+        orFail("Không đổi được mô tả nhóm: ", "Failed to change the group description: ", [this, groupId, clean]() {
+            emit groupDescribed(groupId, clean);
+            notice(t("Đã cập nhật mô tả nhóm", "Group description updated"));
+        }));
 }
 
 void GroupAdmin::changeGroupAvatar(const QString& groupId, const QString& fileUrlOrPath) {
@@ -750,11 +729,7 @@ void GroupAdmin::changeGroupAvatar(const QString& groupId, const QString& fileUr
     notice(t("Đang tải ảnh nhóm lên…", "Uploading the group photo…"));
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
-    s->uploadGroupAvatar(groupId, path, whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!ok) {
-            failNotice("Không đổi được ảnh nhóm: ", "Couldn't change the group photo: ", e, code);
-            return;
-        }
+    s->uploadGroupAvatar(groupId, path, orFail("Không đổi được ảnh nhóm: ", "Couldn't change the group photo: ", [this, groupId]() {
         emit groupInfoStale(groupId);
         notice(t("Đã đổi ảnh nhóm.", "Group photo changed."));
     }));
@@ -791,11 +766,7 @@ void GroupAdmin::addMembersToGroup(const QString& groupId, const QStringList& me
 void GroupAdmin::removeMemberFromGroup(const QString& groupId, const QString& memberId) {
     ZaloSession* s = session();
     if (!s || groupId.isEmpty() || memberId.isEmpty()) return;
-    s->removeUserFromGroup(groupId, memberId, whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& e, int code) {
-        if (!ok) {
-            failNotice("Xóa thành viên thất bại: ", "Failed to remove member: ", e, code);
-            return;
-        }
+    s->removeUserFromGroup(groupId, memberId, orFail("Xóa thành viên thất bại: ", "Failed to remove member: ", [this, groupId]() {
         emit groupInfoStale(groupId);
         notice(t("Đã xóa thành viên khỏi nhóm", "Member removed from group"));
     }));
@@ -804,15 +775,12 @@ void GroupAdmin::removeMemberFromGroup(const QString& groupId, const QString& me
 void GroupAdmin::leaveGroup(const QString& groupId, bool silent, bool deleteChat) {
     ZaloSession* s = session();
     if (!s || groupId.isEmpty()) return;
-    s->leaveGroup(groupId, silent, whileCurrent([this, groupId, deleteChat](bool ok, const QJsonValue& data, const QString& e, int code) {
-        if (!ok) {
-            failNotice("Rời nhóm thất bại: ", "Failed to leave group: ", e, code);
-            return;
-        }
-        const bool deletes = deleteChat && data.toObject().value("memberError").toArray().isEmpty();
-        if (!deletes) notice(t("Đã rời nhóm thành công", "Left group successfully"));
-        emit groupLeft(groupId, deletes);
-    }));
+    s->leaveGroup(groupId, silent,
+        orFail("Rời nhóm thất bại: ", "Failed to leave group: ", [this, groupId, deleteChat](const QJsonValue& data) {
+            const bool deletes = deleteChat && data.toObject().value("memberError").toArray().isEmpty();
+            if (!deletes) notice(t("Đã rời nhóm thành công", "Left group successfully"));
+            emit groupLeft(groupId, deletes);
+        }));
 }
 
 void GroupAdmin::leaveGroupWithOwner(const QString& groupId, const QString& newOwnerId, bool silent, bool deleteChat) {
@@ -823,11 +791,7 @@ void GroupAdmin::leaveGroupWithOwner(const QString& groupId, const QString& newO
     ZaloSession* s = session();
     if (!s || groupId.isEmpty()) return;
     s->changeGroupOwner(groupId, newOwnerId,
-        whileCurrent([this, groupId, newOwnerId, silent, deleteChat](bool ok, const QJsonValue&, const QString& e, int code) {
-            if (!ok) {
-                failNotice("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", e, code);
-                return;
-            }
+        orFail("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", [this, groupId, newOwnerId, silent, deleteChat]() {
             emit groupOwnerChanged(groupId, newOwnerId);
             leaveGroup(groupId, silent, deleteChat);
         }));
@@ -837,12 +801,8 @@ void GroupAdmin::setGroupDeputy(const QString& groupId, const QString& memberId,
     ZaloSession* s = session();
     if (!s || groupId.isEmpty() || memberId.isEmpty()) return;
     s->setGroupDeputy(groupId, memberId, add,
-        whileCurrent([this, groupId, memberId, add](bool ok, const QJsonValue&, const QString& e, int code) {
-            if (!ok) {
-                notice((add ? t("Không thêm được phó nhóm: ", "Could not add deputy: ")
-                            : t("Không gỡ được phó nhóm: ", "Could not remove deputy: ")) + err(e, code));
-                return;
-            }
+        orFail(add ? "Không thêm được phó nhóm: " : "Không gỡ được phó nhóm: ",
+               add ? "Could not add deputy: " : "Could not remove deputy: ", [this, groupId, memberId, add]() {
             emit groupDeputyChanged(groupId, memberId, add);
             notice(add ? t("Đã thêm phó nhóm", "Deputy added") : t("Đã gỡ quyền phó nhóm", "Deputy removed"));
         }));
@@ -852,11 +812,7 @@ void GroupAdmin::transferGroupOwner(const QString& groupId, const QString& membe
     ZaloSession* s = session();
     if (!s || groupId.isEmpty() || memberId.isEmpty()) return;
     s->changeGroupOwner(groupId, memberId,
-        whileCurrent([this, groupId, memberId](bool ok, const QJsonValue&, const QString& e, int code) {
-            if (!ok) {
-                failNotice("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", e, code);
-                return;
-            }
+        orFail("Không chuyển được quyền trưởng nhóm: ", "Could not transfer ownership: ", [this, groupId, memberId]() {
             emit groupOwnerChanged(groupId, memberId);
             emit groupInfoStale(groupId);
             notice(t("Đã chuyển quyền trưởng nhóm", "Ownership transferred"));
@@ -867,11 +823,7 @@ void GroupAdmin::upgradeGroupToCommunity(const QString& groupId) {
     ZaloSession* s = session();
     if (!s || groupId.isEmpty()) return;
     s->upgradeGroupToCommunity(groupId,
-        whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& e, int code) {
-            if (!ok) {
-                failNotice("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ", e, code);
-                return;
-            }
+        orFail("Không thể nâng cấp lên Cộng đồng: ", "Could not upgrade to Community: ", [this, groupId]() {
             emit groupInfoStale(groupId);
             notice(t("Đã nâng cấp nhóm lên Cộng đồng", "Group upgraded to Community"));
         }));
@@ -881,11 +833,7 @@ void GroupAdmin::disperseGroup(const QString& groupId) {
     ZaloSession* s = session();
     if (!s || groupId.isEmpty()) return;
     s->disperseGroup(groupId,
-        whileCurrent([this, groupId](bool ok, const QJsonValue&, const QString& e, int code) {
-            if (!ok) {
-                failNotice("Không giải tán được nhóm: ", "Could not disband the group: ", e, code);
-                return;
-            }
+        orFail("Không giải tán được nhóm: ", "Could not disband the group: ", [this, groupId]() {
             emit groupDispersed(groupId);
             notice(t("Đã giải tán nhóm", "Group disbanded"));
         }));

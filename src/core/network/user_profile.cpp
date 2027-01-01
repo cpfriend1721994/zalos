@@ -290,17 +290,14 @@ void UserProfile::setFeedBlocked(bool blocked) {
         notice(t("Chưa đổi được quyền xem nhật ký lúc này", "Diary visibility can't be changed right now"));
         return;
     }
-    s->setFeedBlocked(userId, blocked, whileCurrent([this, userId, blocked](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) {
-            failNotice("Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ", error, code);
-            return;
-        }
-        if (blocked) m_feedBlockedIds.insert(userId);
-        else m_feedBlockedIds.remove(userId);
-        emit changed();
-        notice(blocked ? t("Người này không còn xem được nhật ký của bạn", "This person can no longer view your diary")
-                       : t("Người này đã xem được nhật ký của bạn trở lại", "This person can view your diary again"));
-    }));
+    s->setFeedBlocked(userId, blocked,
+        orFail("Chưa đổi được quyền xem nhật ký: ", "Could not change diary visibility: ", [this, userId, blocked]() {
+            if (blocked) m_feedBlockedIds.insert(userId);
+            else m_feedBlockedIds.remove(userId);
+            emit changed();
+            notice(blocked ? t("Người này không còn xem được nhật ký của bạn", "This person can no longer view your diary")
+                           : t("Người này đã xem được nhật ký của bạn trở lại", "This person can view your diary again"));
+        }));
 }
 
 bool UserProfile::hasEdits(const QString& name, int gender, const QString& dob, const QString& bio) const {
@@ -404,11 +401,7 @@ void UserProfile::changeMyAvatar(const QString& fileUrlOrPath) {
     notice(t("Đang tải ảnh đại diện lên…", "Uploading your avatar…"));
     const QUrl url(fileUrlOrPath);
     const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrlOrPath;
-    s->uploadProfileAvatar(path, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) {
-            failNotice("Không đổi được ảnh đại diện: ", "Couldn't change your avatar: ", error, code);
-            return;
-        }
+    s->uploadProfileAvatar(path, orFail("Không đổi được ảnh đại diện: ", "Couldn't change your avatar: ", [this]() {
         refreshMyAvatar("Đã đổi ảnh đại diện.", "Avatar changed.");
     }));
 }
@@ -452,11 +445,7 @@ void UserProfile::loadMyAvatarHistory() {
 void UserProfile::reuseMyAvatar(const QString& photoId) {
     ZaloSession* s = session();
     if (photoId.isEmpty() || !s) return;
-    s->reuseAvatar(photoId, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) {
-            failNotice("Không thể đặt lại ảnh đại diện: ", "Couldn't set avatar: ", error, code);
-            return;
-        }
+    s->reuseAvatar(photoId, orFail("Không thể đặt lại ảnh đại diện: ", "Couldn't set avatar: ", [this]() {
         refreshMyAvatar("Đã cập nhật ảnh đại diện", "Avatar updated");
         loadMyAvatarHistory();
     }));
@@ -465,13 +454,7 @@ void UserProfile::reuseMyAvatar(const QString& photoId) {
 void UserProfile::deleteMyAvatar(const QString& photoId) {
     ZaloSession* s = session();
     if (photoId.isEmpty() || !s) return;
-    s->deleteAvatarPhotos({photoId}, whileCurrent([this](bool ok, const QJsonValue&, const QString& error, int code) {
-        if (!ok) {
-            failNotice("Không thể xóa ảnh: ", "Couldn't delete photo: ", error, code);
-            return;
-        }
-        loadMyAvatarHistory();
-    }));
+    s->deleteAvatarPhotos({photoId}, orFail("Không thể xóa ảnh: ", "Couldn't delete photo: ", [this]() { loadMyAvatarHistory(); }));
 }
 
 Views::QrCodeView* UserProfile::myQr() {
@@ -516,25 +499,28 @@ void UserProfile::syncMyQrAvatar() {
     m_myQr->setCenterAvatar(Platform::QrImageProvider::initialsAvatar(name, fill));
     if (UrlPolicy::isWebUrl(QUrl(avatarUrl)) && m_myQrAvatarUrl != avatarUrl) {
         m_myQrAvatarUrl = avatarUrl;
-        fetchMyQrAvatar(avatarUrl);
+        fetchQrPicture(avatarUrl, [this, avatarUrl](const QImage& image) {
+            if (!image.isNull() && m_myQrAvatarUrl == avatarUrl) m_myQr->setCenterAvatar(image);
+        });
     }
 }
 
-void UserProfile::fetchMyQrAvatar(const QString& url) {
-    constexpr qint64 kMaxAvatarBytes = 2LL * 1024 * 1024;
+void UserProfile::fetchQrPicture(const QString& url, const std::function<void(const QImage&)>& done) {
+    constexpr qint64 kMaxPictureBytes = 2LL * 1024 * 1024;
+    const auto finish = whileCurrent([done](QNetworkReply* reply) {
+        const QByteArray bytes = reply && reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
+        QImage image;
+        if (!bytes.isEmpty() && bytes.size() <= kMaxPictureBytes && Media::MediaUtils::isAllowedImageBytes(bytes))
+            image.loadFromData(bytes);
+        done(image);
+    });
     const QUrl target = UrlPolicy::upgradeToHttps(QUrl(url));
-    if (!UrlPolicy::isWebUrl(target)) return;
+    if (!UrlPolicy::isWebUrl(target)) {
+        finish(nullptr);
+        return;
+    }
     if (!m_qrNet) m_qrNet = new SafeNetworkAccessManager(this);
     QPointer<UserProfile> self(this);
-    const auto onReply = whileCurrent([this, url, kMaxAvatarBytes](QNetworkReply* reply) {
-        reply->deleteLater();
-        if (!m_myQr || m_myQrAvatarUrl != url) return;
-        const QByteArray bytes = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
-        QImage image;
-        if (!bytes.isEmpty() && bytes.size() <= kMaxAvatarBytes && Media::MediaUtils::isAllowedImageBytes(bytes))
-            image.loadFromData(bytes);
-        if (!image.isNull()) m_myQr->setCenterAvatar(image);
-    });
     startGuardedGet(
         [self](const QUrl& next) -> QNetworkReply* {
             if (!self || !self->m_qrNet) return nullptr;
@@ -544,13 +530,16 @@ void UserProfile::fetchMyQrAvatar(const QString& url) {
             return self->m_qrNet->get(request);
         },
         target, 0,
-        [onReply, kMaxAvatarBytes](QNetworkReply* reply) {
-            connect(reply, &QNetworkReply::readyRead, reply, [reply, kMaxAvatarBytes]() {
-                if (reply->bytesAvailable() > kMaxAvatarBytes) reply->abort();
+        [finish](QNetworkReply* reply) {
+            connect(reply, &QNetworkReply::readyRead, reply, [reply]() {
+                if (reply->bytesAvailable() > kMaxPictureBytes) reply->abort();
             });
-            connect(reply, &QNetworkReply::finished, reply, [onReply, reply]() { onReply(reply); });
+            connect(reply, &QNetworkReply::finished, reply, [finish, reply]() {
+                reply->deleteLater();
+                finish(reply);
+            });
         },
-        [](const QString&, QNetworkReply::NetworkError) {});
+        [finish](const QString&, QNetworkReply::NetworkError) { finish(nullptr); });
 }
 
 void UserProfile::loadMyQr() {
@@ -563,51 +552,14 @@ void UserProfile::loadMyQr() {
         if (!m_myQr) return;
         const QString value = ok ? data.toObject().value(uid).toString() : QString();
         if (value.startsWith(QLatin1String("http://")) || value.startsWith(QLatin1String("https://"))) {
-            fetchMyQrImage(value);
+            fetchQrPicture(value, [this](const QImage& image) {
+                if (image.isNull()) notice(t("Không tải được mã QR", "Couldn't load the QR code"));
+                else m_myQr->setImage(image);
+            });
         } else {
             m_myQr->setText(value);
         }
     }));
-}
-
-void UserProfile::fetchMyQrImage(const QString& url) {
-    constexpr qint64 kMaxQrBytes = 2LL * 1024 * 1024;
-    const auto fail = whileCurrent([this]() {
-        notice(t("Không tải được mã QR", "Couldn't load the QR code"));
-    });
-    const QUrl target = UrlPolicy::upgradeToHttps(QUrl(url));
-    if (!UrlPolicy::isWebUrl(target)) {
-        fail();
-        return;
-    }
-    if (!m_qrNet) m_qrNet = new SafeNetworkAccessManager(this);
-    QPointer<UserProfile> self(this);
-    const auto onReply = whileCurrent([this, fail, kMaxQrBytes](QNetworkReply* reply) {
-        reply->deleteLater();
-        if (!m_myQr) return;
-        const QByteArray bytes = reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray();
-        QImage image;
-        if (!bytes.isEmpty() && bytes.size() <= kMaxQrBytes && Media::MediaUtils::isAllowedImageBytes(bytes))
-            image.loadFromData(bytes);
-        if (image.isNull()) fail();
-        else m_myQr->setImage(image);
-    });
-    startGuardedGet(
-        [self](const QUrl& next) -> QNetworkReply* {
-            if (!self || !self->m_qrNet) return nullptr;
-            QNetworkRequest request(next);
-            request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-            request.setTransferTimeout(10000);
-            return self->m_qrNet->get(request);
-        },
-        target, 0,
-        [onReply, kMaxQrBytes](QNetworkReply* reply) {
-            connect(reply, &QNetworkReply::readyRead, reply, [reply, kMaxQrBytes]() {
-                if (reply->bytesAvailable() > kMaxQrBytes) reply->abort();
-            });
-            connect(reply, &QNetworkReply::finished, reply, [onReply, reply]() { onReply(reply); });
-        },
-        [fail](const QString&, QNetworkReply::NetworkError) { fail(); });
 }
 
 QImage UserProfile::myQrImage() {

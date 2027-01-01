@@ -128,6 +128,7 @@ public:
     Q_INVOKABLE bool copyMyQrImage();
 
     void setRelatedGroupsForTesting(const QVariantList& groups) { m_relatedGroups = groups; emit changed(); }
+    void useQrNetworkForTesting(QNetworkAccessManager* network) { m_qrNet = network; }
 
 signals:
     void changed();
@@ -165,8 +166,7 @@ private:
     void applyDetails(const QString& userId, const QJsonObject& p);
     void refreshMyAvatar(const QString& doneVi, const QString& doneEn);
     void syncMyQrAvatar();
-    void fetchMyQrAvatar(const QString& url);
-    void fetchMyQrImage(const QString& url);
+    void fetchQrPicture(const QString& url, const std::function<void(const QImage&)>& done);
 
     Hooks m_hooks;
     Data m_shown;

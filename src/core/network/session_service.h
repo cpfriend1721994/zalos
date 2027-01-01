@@ -2,10 +2,12 @@
 
 #include <QtQml/qqmlregistration.h>
 
+#include <QJsonValue>
 #include <QObject>
 #include <QPointer>
 #include <QString>
 
+#include <type_traits>
 #include <utility>
 
 #include "service_hooks.h"
@@ -40,6 +42,14 @@ protected:
         return [self = QPointer<const SessionService>(this), epoch = m_epoch, reply = std::move(reply)](const auto&... args) {
             if (self && self->m_epoch == epoch) reply(args...);
         };
+    }
+    template <typename Done>
+    auto orFail(const QString& vi, const QString& en, Done done) const {
+        return whileCurrent([this, vi, en, done = std::move(done)](bool ok, const QJsonValue& data, const QString& error, int code) {
+            if (!ok) failNotice(vi, en, error, code);
+            else if constexpr (std::is_invocable_v<const Done&>) done();
+            else done(data);
+        });
     }
 
 private:
