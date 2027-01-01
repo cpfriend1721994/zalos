@@ -1206,7 +1206,7 @@ Window {
         click("themeVariantAlternate");
         QTRY_COMPARE(themeMgr.darkVariant(), int(ThemeManager::DarkBlack));
         QCOMPARE(themeMgr.chatBackgroundColor(), QColor(QStringLiteral("#000000")));
-        QTRY_COMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#0E1014")));
+        QTRY_COMPARE(frameColor("darkThemeOption"), QColor(QStringLiteral("#101114")));
         QCOMPARE(settings.value("appearance/darkVariant").toInt(), int(ThemeManager::DarkBlack));
         QTest::qWait(150);
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_theme_variant_dark.png"));

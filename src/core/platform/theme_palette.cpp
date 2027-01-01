@@ -91,16 +91,16 @@ constexpr ZaloPalette kDarkStandard{
 };
 
 constexpr ZaloPalette kDarkBlack{
-    .accent = 0xFF005AE0, .accentHover = 0xFF3384FF, .accentTonal = 0xFF002C6E, .accentTonalText = 0xFF8FBFFF,
-    .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF0E1014, .elevatedSurface = 0xFF1C2027, .card = 0xFF1A1E25,
-    .text = 0xFFDEE1E4, .secondaryText = 0xFF969FA9, .border = 0x1FFFFFFF, .bubbleMine = 0xFF10294A,
-    .bubbleTheir = 0xFF1A1E25, .hover = 0x14FFFFFF, .selected = 0xFF10294A, .pinned = 0xFF171A1F,
-    .inputFill = 0xFF000000, .inputFillHover = 0xFF1C2027, .controlFill = 0xFF050607, .controlFillHover = 0xFF1C2027,
-    .controlBorder = 0x1FFFFFFF, .mediaPlaceholder = 0xFF13161B, .divider = 0x1AFFFFFF, .placeholder = 0xFF88909B,
-    .icon = 0xFF6E767F, .link = 0xFF66A6FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
-    .timestamp = 0x14FFFFFF, .uiAccent = 0xFF0068FF, .activeness = 0xFF66A6FF, .uiLink = 0xFF66A6FF,
-    .reactionSurface = 0xFF1A1E25, .inactiveSubtle = 0xFF6B7480, .inactiveDisabled = 0xFF2A2D31, .activeDisabled = 0xFF00306F,
-    .dropOverlay = 0xFF000C20, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF2E0D0D,
+    .accent = 0xFF0A66E8, .accentHover = 0xFF3384FF, .accentTonal = 0xFF12243D, .accentTonalText = 0xFF8FC0FF,
+    .rail = 0xFF000000, .chat = 0xFF000000, .surface = 0xFF101114, .elevatedSurface = 0xFF1B1D21, .card = 0xFF151619,
+    .text = 0xFFE0E3E8, .secondaryText = 0xFF98A0AA, .border = 0x17FFFFFF, .bubbleMine = 0xFF132640,
+    .bubbleTheir = 0xFF151619, .hover = 0x12FFFFFF, .selected = 0xFF122238, .pinned = 0xFF0B0C0E,
+    .inputFill = 0xFF0C0D10, .inputFillHover = 0xFF151619, .controlFill = 0xFF0B0C0E, .controlFillHover = 0xFF1B1D21,
+    .controlBorder = 0x1AFFFFFF, .mediaPlaceholder = 0xFF121417, .divider = 0x14FFFFFF, .placeholder = 0xFF8A929C,
+    .icon = 0xFF717882, .link = 0xFF6BA8FF, .focusRing = 0xFF3384FF, .railHover = 0x1AFFFFFF, .railSelected = 0x0DFFFFFF,
+    .timestamp = 0x12FFFFFF, .uiAccent = 0xFF0A66E8, .activeness = 0xFF6BA8FF, .uiLink = 0xFF6BA8FF,
+    .reactionSurface = 0xFF151619, .inactiveSubtle = 0xFF6D747E, .inactiveDisabled = 0xFF282B30, .activeDisabled = 0xFF12243D,
+    .dropOverlay = 0xFF0A1526, .badge = 0xFFD63636, .success = 0xFF6ACD8B, .errorBackground = 0xFF2E0D0D,
     .warningBackground = 0xFF2B2306
 };
 

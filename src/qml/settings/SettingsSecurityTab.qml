@@ -153,7 +153,7 @@ ColumnLayout {
                 objectName: "setPasscodeButton"
                 Layout.alignment: Qt.AlignVCenter
                 visible: !ZaloClient.appLock.hasPasscode
-                variant: "accent"
+                variant: "secondary"
                 text: I18n.t("Đặt mã khóa", "Set passcode")
                 onClicked: securityTab.openPasscode("set")
             }
@@ -231,7 +231,7 @@ ColumnLayout {
                 objectName: "setHiddenPinButton"
                 Layout.alignment: Qt.AlignVCenter
                 visible: !ZaloClient.hiddenChats.hasHiddenPin
-                variant: "accent"
+                variant: "secondary"
                 text: I18n.t("Đặt mã PIN", "Set PIN")
                 onClicked: ZaloClient.requestHiddenFlow("setPin", "", false)
             }

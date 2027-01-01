@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Same Look for All Search Boxes:** search boxes in Contacts, My Documents, Chat Info, group member lists and the emoji panel now match the main chat search box.
 - **Cleaner Selection Bars and Bulk Menu:** when selecting several chats or messages, the bar now always shows the selected count (starting at 0) with "Hủy" right next to it and actions on the far right, and the bulk chat menu now shows icons on every row.
 - **Status Beside Your Profile Picture:** a profile's status now appears to the right of the avatar without a speech-bubble icon, centered beside the picture when short and growing downward from the top of the avatar when longer.
-- **Consistent Settings and Account Controls:** your name in the account menu uses the same bold text as "Công cụ zBusiness", and "Lấy màu hệ thống" in Settings → "Giao diện" uses the same button style as "Đặt lại" under interface scale.
+- **Consistent Settings and Account Controls:** your name in the account menu uses the same bold text as "Công cụ zBusiness", "Lấy màu hệ thống" in Settings → "Giao diện" uses the same button style as "Đặt lại" under interface scale, "Đặt mã khóa" and "Đặt mã PIN" in Settings → "Bảo mật" use standard buttons, and the three link buttons at the bottom of Settings → "Về ứng dụng" use tinted accent buttons.
+- **Refined "Siêu tối" Dark Style:** the pitch-black dark style keeps its pure black rail and chat background while using smoother neutral obsidian shades for cards, inputs, pinned chats and search boxes, calmer tinted accents, and softer borders instead of harsh grey-blue blocks and stark outlines.
 
 ### Removed
 

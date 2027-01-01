@@ -171,21 +171,21 @@ ColumnLayout {
         spacing: Theme.dp10
 
         ZButton {
-            variant: "secondary"
+            variant: "tonal"
             iconName: "open_external"
             text: I18n.t("Nhật ký thay đổi", "Changelog")
             onClicked: ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos/releases")
         }
 
         ZButton {
-            variant: "secondary"
+            variant: "tonal"
             iconName: "globe"
             text: "GitHub"
             onClicked: ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos")
         }
 
         ZButton {
-            variant: "secondary"
+            variant: "tonal"
             iconName: "help"
             text: I18n.t("Báo lỗi", "Report issue")
             onClicked: ZaloClient.links.openExternalUrl("https://github.com/cpfriend1721994/zalos/issues")
