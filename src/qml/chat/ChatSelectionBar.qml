@@ -36,14 +36,25 @@ Rectangle {
         anchors.rightMargin: Theme.dp6
         spacing: Theme.dp4
         ZText {
+            id: countLabel
             objectName: "messageSelectionCount"
             Layout.fillWidth: true
-            text: selectionBar.anySelected
-                  ? I18n.t("Đã chọn %1/%2", "Selected %1/%2").arg(selectionBar.selectedCount).arg(selectionBar.limit)
-                  : I18n.t("Bấm vào tin nhắn để chọn", "Click messages to select")
+            Layout.minimumWidth: 0
+            Layout.maximumWidth: countLabel.implicitWidth
+            text: I18n.t("Đã chọn %1/%2", "Selected %1/%2").arg(selectionBar.selectedCount).arg(selectionBar.limit)
             elide: Text.ElideRight
             font.weight: Font.DemiBold
             color: Theme.zaloBlueTonalText
+        }
+        ZButton {
+            objectName: "selectionCancelButton"
+            variant: "tonal"
+            implicitHeight: Theme.dp30
+            text: I18n.t("Hủy", "Cancel")
+            onClicked: selectionBar.exitRequested()
+        }
+        Item {
+            Layout.fillWidth: true
         }
         BarButton {
             objectName: "selectionCopyButton"
@@ -76,13 +87,6 @@ Rectangle {
             iconName: "trash"
             tooltip: I18n.t("Xóa ở phía tôi", "Delete for me")
             onClicked: selectionBar.deleteRequested()
-        }
-        ZButton {
-            objectName: "selectionCancelButton"
-            variant: "tonal"
-            implicitHeight: Theme.dp30
-            text: I18n.t("Hủy", "Cancel")
-            onClicked: selectionBar.exitRequested()
         }
     }
 }

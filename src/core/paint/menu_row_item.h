@@ -24,6 +24,7 @@ class MenuRowItem : public PressableItem {
     Q_PROPERTY(bool checked READ checked WRITE setChecked NOTIFY checkedChanged FINAL)
     Q_PROPERTY(bool keepsMenuOpen READ keepsMenuOpen WRITE setKeepsMenuOpen NOTIFY keepsMenuOpenChanged FINAL)
     Q_PROPERTY(bool hasSubmenu READ hasSubmenu WRITE setHasSubmenu NOTIFY hasSubmenuChanged FINAL)
+    Q_PROPERTY(bool strong READ strong WRITE setStrong NOTIFY strongChanged FINAL)
     Q_PROPERTY(Zalos::Core::Platform::MenuEntry entry READ entry WRITE setEntry NOTIFY entryChanged FINAL)
 
 public:
@@ -61,6 +62,8 @@ public:
     void setKeepsMenuOpen(bool keep) { assign(m_keepsMenuOpen, keep, &MenuRowItem::keepsMenuOpenChanged); }
     bool hasSubmenu() const { return m_hasSubmenu; }
     void setHasSubmenu(bool hasSubmenu) { assign(m_hasSubmenu, hasSubmenu, &MenuRowItem::hasSubmenuChanged); }
+    bool strong() const { return m_strong; }
+    void setStrong(bool strong) { assign(m_strong, strong, &MenuRowItem::strongChanged); }
 
     MenuEntry entry() const { return m_entry; }
     void setEntry(const MenuEntry& entry);
@@ -78,6 +81,7 @@ signals:
     void checkedChanged();
     void keepsMenuOpenChanged();
     void hasSubmenuChanged();
+    void strongChanged();
     void entryChanged();
     void triggered();
 
@@ -94,6 +98,7 @@ protected:
 
 private:
     bool isAction() const { return m_entry.kind == MenuEntry::Kind::Action; }
+    QFont labelFont() const;
     QFont captionFont() const;
 
     MenuEntry m_entry;
@@ -108,6 +113,7 @@ private:
     bool m_checked{false};
     bool m_keepsMenuOpen{false};
     bool m_hasSubmenu{false};
+    bool m_strong{false};
 };
 
 }

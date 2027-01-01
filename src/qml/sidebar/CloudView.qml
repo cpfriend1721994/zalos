@@ -94,7 +94,6 @@ Rectangle {
             ZSearchField {
                 id: searchField
                 Layout.fillWidth: true
-                showIcon: false
                 text: ZaloClient.cloudItems.searchText
                 placeholderText: I18n.t("Tìm theo tên hoặc liên kết", "Search by name or link")
                 onSearchRequested: function(query: string): void { ZaloClient.cloudItems.searchText = query; }

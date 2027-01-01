@@ -295,6 +295,7 @@ private slots:
         add("tile", "ZTile { text: 'Fixture' }", {reading});
         add("check box", "ZCheckBox { text: 'Fixture' }", {reading});
         add("menu row", "MenuRowItem { label: 'Fixture' }", {reading});
+        add("bold menu row", "MenuRowItem { label: 'Fixture'; strong: true }", {strong});
         add("menu row with shortcut", "MenuRowItem { label: 'Fixture'; shortcut: 'Ctrl+F' }", {reading, aside});
         add("settings row", "SettingsRowItem { title: 'Fixture'; subtitle: 'Detail' }", {reading, aside});
         add("text pair", "ZTextPair { title: 'Fixture'; detail: 'Detail' }", {strong, aside});

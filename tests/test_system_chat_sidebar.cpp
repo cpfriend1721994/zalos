@@ -1848,6 +1848,70 @@ private slots:
         QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, spotOf(notice()));
         QCOMPARE(closed.count(), 1);
     }
+
+    void testConversationContextMenuEntersSelectionAndBulkMenuHasIcons() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        themeMgr.setInterfaceScalePercent(100);
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+
+        QVector<ConversationItem> items;
+        ConversationItem first;
+        first.id = QStringLiteral("u-peer-1");
+        first.name = QStringLiteral("Fixture One");
+        items.append(first);
+        ConversationItem second;
+        second.id = QStringLiteral("u-peer-2");
+        second.name = QStringLiteral("Fixture Two");
+        items.append(second);
+        client.conversationModel()->setConversations(items);
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1040, 680));
+        QVERIFY(window != nullptr);
+
+        QObject* menus = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((menus = window->findChild<QObject*>(QStringLiteral("conversationContextMenus"))) != nullptr, 3000);
+        QVERIFY(QMetaObject::invokeMethod(menus, "openConvMenu",
+            Q_ARG(QString, QStringLiteral("u-peer-1")), Q_ARG(bool, false), Q_ARG(bool, false), Q_ARG(bool, false),
+            Q_ARG(int, 0), Q_ARG(bool, false), Q_ARG(double, 120.0), Q_ARG(double, 120.0)));
+
+        QQuickItem* selectManyRow = nullptr;
+        QTRY_VERIFY((selectManyRow = findVisible(window->contentItem(), QStringLiteral("selectManyRow"))) != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(selectManyRow, "trigger"));
+
+        QQuickItem* bar = nullptr;
+        QTRY_VERIFY((bar = findVisible(window->contentItem(), QStringLiteral("conversationSelectionBar"))) != nullptr);
+        QQuickItem* count = findVisible(bar, QStringLiteral("conversationSelectionCount"));
+        QQuickItem* cancel = findVisible(bar, QStringLiteral("conversationSelectionCancel"));
+        QQuickItem* actions = findVisible(bar, QStringLiteral("conversationSelectionActions"));
+        QVERIFY(count != nullptr && cancel != nullptr && actions != nullptr);
+        QVERIFY(count->property("text").toString().contains(QStringLiteral("1/5")));
+        TestSupport::waitForUiSettled(window, 400);
+        const qreal countRight = count->mapToScene(QPointF(count->width(), 0)).x();
+        const qreal cancelLeft = cancel->mapToScene(QPointF(0, 0)).x();
+        const qreal cancelRight = cancel->mapToScene(QPointF(cancel->width(), 0)).x();
+        const qreal actionsLeft = actions->mapToScene(QPointF(0, 0)).x();
+        QVERIFY2(cancelLeft >= countRight - 1.0, qPrintable(QStringLiteral("cancel=%1 countRight=%2").arg(cancelLeft).arg(countRight)));
+        QVERIFY2(cancelRight <= actionsLeft + 1.0, qPrintable(QStringLiteral("cancelRight=%1 actions=%2").arg(cancelRight).arg(actionsLeft)));
+
+        QVERIFY(QMetaObject::invokeMethod(menus, "openBulkMenu",
+            Q_ARG(QStringList, QStringList{QStringLiteral("u-peer-1")}),
+            Q_ARG(double, 120.0), Q_ARG(double, 120.0)));
+        QTRY_VERIFY(findVisible(window->contentItem(), QStringLiteral("bulkPinRow")) != nullptr);
+        for (const char* name : {"bulkPinRow", "bulkReadRow", "bulkMuteParentRow", "bulkDeleteRow", "bulkExitRow"}) {
+            QQuickItem* row = findVisible(window->contentItem(), QLatin1String(name));
+            QVERIFY2(row != nullptr, name);
+            QVERIFY2(!row->property("icon").toString().isEmpty(), name);
+        }
+
+        QQuickItem* exitRow = findVisible(window->contentItem(), QStringLiteral("bulkExitRow"));
+        QVERIFY(exitRow != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(exitRow, "trigger"));
+        QTRY_VERIFY(findVisible(window->contentItem(), QStringLiteral("conversationSelectionBar")) == nullptr);
+    }
 };
 
 int runChatSidebarTests(int argc, char** argv) { return runSuite<TestSystemChatSidebar>(argc, argv); }

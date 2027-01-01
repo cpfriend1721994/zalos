@@ -221,11 +221,13 @@ Item {
         width: Math.max(0, Math.min(root.width - Theme.dp32, Math.max(Theme.dp(396), footerLoader.implicitWidth + 48)))
         objectName: "profileCard"
         readonly property real room: Math.max(1, root.height - Theme.dp40)
+        readonly property real statusOverflow: statusCard.visible ? Math.max(0, statusCard.height - avatarBorder.height) : 0
+        readonly property real minCoverHeight: statusCard.visible ? Theme.dp(82) : Theme.dp52
         readonly property real chromeHeight: avatarBorder.height + avatarBorder.anchors.topMargin + body.anchors.topMargin + body.bottomGap
         readonly property real fixedHeight: card.chromeHeight + bodyColumn.implicitHeight
                                             + (footerColumn.visible ? body.spacing + footerColumn.implicitHeight : 0)
                                             + (mutualGroups.shown ? body.spacing + mutualGroups.headHeight : 0)
-        readonly property real coverHeight: Math.max(Theme.dp52, Math.min(120, card.room - card.fixedHeight - mutualGroups.wantedListHeight))
+        readonly property real coverHeight: Math.max(card.minCoverHeight, Math.min(120, card.room - card.fixedHeight - mutualGroups.wantedListHeight))
         readonly property real contentHeight: card.coverHeight + card.chromeHeight + body.implicitHeight
         height: card.contentHeight
         scale: Math.min(1, card.room / Math.max(1, card.contentHeight))
@@ -311,6 +313,7 @@ Item {
 
         Rectangle {
             id: avatarBorder
+            objectName: "profileAvatarBorder"
             anchors.left: card.left
             anchors.leftMargin: Theme.dp20
             anchors.top: coverArea.bottom
@@ -369,6 +372,60 @@ Item {
             }
         }
 
+        Rectangle {
+            id: statusCard
+            objectName: "profileStatusCard"
+            readonly property bool hasStatus: ZaloClient.profile.bio !== ""
+            visible: statusCard.hasStatus || (ZaloClient.profile.isSelf && root.isEditing)
+            anchors.left: avatarBorder.right
+            anchors.leftMargin: Theme.dp12
+            anchors.right: card.right
+            anchors.rightMargin: Theme.dp20
+            height: (root.isEditing ? statusField.implicitHeight : profileBioText.implicitHeight) + Theme.dp16
+            y: avatarBorder.y + Math.max(0, (avatarBorder.height - statusCard.height) / 2)
+            z: 2
+            radius: Theme.dp8
+            color: root.isEditing ? ThemeManager.surfaceAlpha90Color : ThemeManager.surfaceAlpha55Color
+            border.width: 1
+            border.color: ThemeManager.textAlpha10Color
+
+            TextEdit {
+                id: profileBioText
+                objectName: "profileStatusText"
+                visible: !root.isEditing
+                anchors.left: statusCard.left
+                anchors.right: statusCard.right
+                anchors.verticalCenter: statusCard.verticalCenter
+                anchors.leftMargin: Theme.dp10
+                anchors.rightMargin: Theme.dp10
+                readOnly: true
+                selectByMouse: true
+                textFormat: TextEdit.RichText
+                text: statusCard.hasStatus ? Theme.linkStyle + ZaloClient.links.linkifyText(ZaloClient.profile.bio) : ""
+                onLinkActivated: function(link: string): void { ZaloClient.links.openLink(link); }
+                HoverHandler { cursorShape: profileBioText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                color: ThemeManager.textColor
+                selectionColor: ThemeManager.accentColor
+                selectedTextColor: ThemeManager.selectionTextColor
+                wrapMode: TextEdit.Wrap
+            }
+
+            ZTextField {
+                id: statusField
+                objectName: "profileStatusField"
+                visible: root.isEditing
+                anchors.left: statusCard.left
+                anchors.right: statusCard.right
+                anchors.verticalCenter: statusCard.verticalCenter
+                anchors.leftMargin: Theme.dp8
+                anchors.rightMargin: Theme.dp8
+                maximumLength: 140
+                placeholderText: I18n.t("Trạng thái của bạn", "Your status")
+            }
+        }
+
         ZFilePicker {
             id: avatarDialog
             title: I18n.t("Chọn ảnh đại diện", "Choose your avatar")
@@ -382,7 +439,7 @@ Item {
             objectName: "profileBody"
             spacing: Theme.dp12
             anchors.top: avatarBorder.bottom
-            anchors.topMargin: 8
+            anchors.topMargin: 8 + card.statusOverflow
             anchors.left: card.left
             anchors.right: card.right
             anchors.leftMargin: 20
@@ -452,67 +509,6 @@ Item {
                             color: dimmed ? ThemeManager.hoverColor : Theme.zaloBlueLight
                             textColor: dimmed ? ThemeManager.secondaryTextColor : Theme.zaloBlueTonalText
                             text: friendCard.relation
-                        }
-                    }
-
-                    Rectangle {
-                        id: statusCard
-                        readonly property bool hasStatus: ZaloClient.profile.bio !== ""
-                        visible: ZaloClient.profile.isSelf || statusCard.hasStatus
-                        Layout.fillWidth: true
-                        Layout.topMargin: 4
-                        implicitHeight: statusRow.implicitHeight + 16
-                        radius: 8
-                        color: root.isEditing ? ThemeManager.surfaceAlpha90Color : ThemeManager.surfaceAlpha55Color
-                        border.width: 1
-                        border.color: ThemeManager.textAlpha10Color
-
-                        RowLayout {
-                            id: statusRow
-                            anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 6
-                            anchors.topMargin: 8
-                            anchors.bottomMargin: 8
-                            spacing: 8
-
-                            ZIcon {
-                                Layout.alignment: Qt.AlignTop
-                                Layout.topMargin: 2
-                                name: "chat"
-                                size: 14
-                                color: profileBioText.color
-                            }
-
-                            TextEdit {
-                                id: profileBioText
-                                visible: !root.isEditing
-                                Layout.fillWidth: true
-                                readOnly: true
-                                selectByMouse: statusCard.hasStatus
-                                textFormat: statusCard.hasStatus ? TextEdit.RichText : TextEdit.PlainText
-                                text: statusCard.hasStatus
-                                      ? Theme.linkStyle + ZaloClient.links.linkifyText(ZaloClient.profile.bio)
-                                      : I18n.t("Thêm trạng thái để bạn bè biết bạn đang thế nào…",
-                                               "Add a status so friends know how you're doing…")
-                                onLinkActivated: function(link: string): void { ZaloClient.links.openLink(link); }
-                                HoverHandler { cursorShape: profileBioText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontBody
-                                font.italic: !statusCard.hasStatus
-                                color: statusCard.hasStatus ? ThemeManager.textColor : ThemeManager.placeholderColor
-                                selectionColor: ThemeManager.accentColor
-                                selectedTextColor: ThemeManager.selectionTextColor
-                                wrapMode: TextEdit.Wrap
-                            }
-
-                            ZTextField {
-                                id: statusField
-                                visible: root.isEditing
-                                Layout.fillWidth: true
-                                maximumLength: 140
-                                placeholderText: I18n.t("Trạng thái của bạn", "Your status")
-                            }
                         }
                     }
                 }

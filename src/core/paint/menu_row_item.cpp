@@ -23,14 +23,14 @@ constexpr int kCaptionMargin = 4;
 constexpr int kDotSide = 12;
 constexpr int kCaptionDotGap = 8;
 
-QFont labelFont() {
-    return ScenePaint::textFont(TextRole::Body);
-}
-
 QFont shortcutFont() {
     return ScenePaint::textFont(TextRole::Caption);
 }
 
+}
+
+QFont MenuRowItem::labelFont() const {
+    return ScenePaint::textFont(TextRole::Body, m_strong ? QFont::DemiBold : QFont::Normal);
 }
 
 MenuRowItem::MenuRowItem(QQuickItem* parent) : PressableItem(parent) {

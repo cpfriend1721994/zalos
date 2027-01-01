@@ -14,6 +14,7 @@ class RenderSettings : public QObject {
     Q_PROPERTY(bool restartRequired READ restartRequired NOTIFY changed FINAL)
     Q_PROPERTY(bool accelerationFailed READ accelerationFailed NOTIFY changed FINAL)
     Q_PROPERTY(QString backendChoice READ backendChoice WRITE setBackendChoice NOTIFY changed FINAL)
+    Q_PROPERTY(QString graphicsMode READ graphicsMode WRITE setGraphicsMode NOTIFY changed FINAL)
     Q_PROPERTY(int vulkanSupport READ vulkanSupport NOTIFY vulkanSupportChanged FINAL)
     Q_PROPERTY(int vulkanIssue READ vulkanIssue NOTIFY vulkanSupportChanged FINAL)
     Q_PROPERTY(bool softwareRenderer READ softwareRenderer CONSTANT FINAL)
@@ -24,11 +25,13 @@ public:
     bool hardwareAcceleration() const { return m_hardwareAcceleration; }
     void setHardwareAcceleration(bool value);
     bool restartRequired() const {
-        return m_hardwareAcceleration != m_startupHardwareAcceleration || m_backendChoice != m_startupBackendChoice;
+        return graphicsMode() != startupGraphicsMode();
     }
     bool accelerationFailed() const { return m_accelerationFailed; }
     QString backendChoice() const { return m_backendChoice; }
     void setBackendChoice(const QString& value);
+    QString graphicsMode() const;
+    void setGraphicsMode(const QString& value);
     int vulkanSupport() const { return m_vulkanSupport; }
     int vulkanIssue() const { return m_vulkanIssue; }
     bool softwareRenderer() const;
@@ -42,6 +45,7 @@ signals:
     void vulkanSupportChanged();
 
 private:
+    QString startupGraphicsMode() const { return !m_startupHardwareAcceleration ? QStringLiteral("off") : m_startupBackendChoice; }
     void finishVulkanProbe(int issue);
 
     bool m_hardwareAcceleration{false};

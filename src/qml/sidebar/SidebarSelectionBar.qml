@@ -25,14 +25,27 @@ Rectangle {
         spacing: Theme.dp6
 
         ZText {
+            id: countLabel
             objectName: "conversationSelectionCount"
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.maximumWidth: countLabel.implicitWidth
             elide: Text.ElideRight
-            text: bar.count > 0
-                  ? I18n.t("Đã chọn %1/%2", "Selected %1/%2").arg(bar.count).arg(bar.limit)
-                  : I18n.t("Bấm vào hội thoại để chọn", "Click conversations to select")
+            text: I18n.t("Đã chọn %1/%2", "Selected %1/%2").arg(bar.count).arg(bar.limit)
             font.weight: Font.DemiBold
             color: Theme.zaloBlueTonalText
+        }
+
+        ZButton {
+            objectName: "conversationSelectionCancel"
+            variant: "tonal"
+            implicitHeight: Theme.dp30
+            text: I18n.t("Hủy", "Cancel")
+            onClicked: bar.cancelRequested()
+        }
+
+        Item {
+            Layout.fillWidth: true
         }
 
         ZButton {
@@ -43,14 +56,6 @@ Rectangle {
             enabled: bar.count > 0
             text: I18n.t("Thao tác", "Actions")
             onClicked: bar.actionsRequested(selectionActionsButton)
-        }
-
-        ZButton {
-            objectName: "conversationSelectionCancel"
-            variant: "tonal"
-            implicitHeight: Theme.dp30
-            text: I18n.t("Hủy", "Cancel")
-            onClicked: bar.cancelRequested()
         }
     }
 }

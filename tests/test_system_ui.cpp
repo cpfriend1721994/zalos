@@ -5319,6 +5319,7 @@ Window {
                 for (QQuickItem* c : item->childItems()) findField(c);
             };
             QTRY_VERIFY_WITH_TIMEOUT((findField(window->contentItem()), field != nullptr), 2000);
+            if (auto* inner = field->property("input").value<QQuickItem*>()) field = inner;
             QQuickItem* picker = field;
             while (picker && !picker->property("tab").isValid()) picker = picker->parentItem();
             QVERIFY(picker != nullptr);

@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Calmer Colours, Clearer Order:** text is no longer navy or almost pure black, and message previews, times and icons step back behind names, so a list is easier to scan. Backgrounds of the chat, pinned chats, the selected chat and the message box are lighter and closer together. All light and dark styles changed except the high contrast ones.
 - **Click a Sticker to See Its Pack:** clicking a sticker in a chat now opens the pack it belongs to instead of showing it as a picture.
 - **Sent GIFs Are Cleaned Up:** GIFs you send from the GIF search were kept on your computer forever. They now follow the same size and age limits as temporary videos, and Settings → "Bộ nhớ tạm" counts and clears them under "Video và GIF tạm".
+- **Graphics Acceleration as Three Choices:** Settings → "Chung" → "Tăng tốc phần cứng" now lets you pick between "Tắt", "OpenGL" and "Vulkan" on one bar instead of a separate switch and list.
+- **Same Look for All Search Boxes:** search boxes in Contacts, My Documents, Chat Info, group member lists and the emoji panel now match the main chat search box.
+- **Cleaner Selection Bars and Bulk Menu:** when selecting several chats or messages, the bar now always shows the selected count (starting at 0) with "Hủy" right next to it and actions on the far right, and the bulk chat menu now shows icons on every row.
+- **Status Beside Your Profile Picture:** a profile's status now appears to the right of the avatar without a speech-bubble icon, centered beside the picture when short and growing downward from the top of the avatar when longer.
+- **Consistent Settings and Account Controls:** your name in the account menu uses the same bold text as "Công cụ zBusiness", and "Lấy màu hệ thống" in Settings → "Giao diện" uses the same button style as "Đặt lại" under interface scale.
 
 ### Removed
 
@@ -52,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Long Sound Names Are Shown in Full:** the sound lists in Settings → "Thông báo" are now wide enough for their longest name.
 - **My Documents in Narrow Windows:** the button that opens the documents view in the "My Documents" chat no longer disappears when the window is narrow.
 - **Right Words for Empty Contact Lists:** empty lists of official accounts, strangers and deleted accounts no longer say that you have no friends yet.
+- **"Select Conversations" Works Again:** choosing "Chọn nhiều hội thoại" from a chat's right-click menu now enters multi-select mode, and "Bỏ chọn tất cả" and bulk actions properly leave it when finished.
 
 ## [1.8.3] - 2026-12-31
 

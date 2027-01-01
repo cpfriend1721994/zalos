@@ -262,6 +262,7 @@ Rectangle {
                 id: accountProfileRow
                 objectName: "accountMenuProfile"
                 icon: "user"
+                strong: true
                 label: ZaloClient.currentUserName !== "" ? ZaloClient.currentUserName : I18n.t("Hồ sơ của bạn", "Profile")
                 onTriggered: ZaloClient.viewProfile(ZaloClient.myUid)
 
@@ -272,6 +273,7 @@ Rectangle {
                     size: 20
                     avatarUrl: ZaloClient.currentUserAvatar
                     name: ZaloClient.currentUserName
+                    colorKey: ZaloClient.myUid
                 }
             }
             ZMenuDivider { objectName: "accountMenuDivider" }

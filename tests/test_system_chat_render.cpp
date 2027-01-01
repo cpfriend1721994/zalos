@@ -950,15 +950,22 @@ private slots:
         TestSupport::waitForUiSettled(window, 600);
         QQuickItem* row = nullptr;
         QTRY_VERIFY((row = window->findChild<QQuickItem*>(QStringLiteral("renderBackendRow"))) != nullptr);
-        QVERIFY(!row->isVisible());
-        client.render()->setHardwareAcceleration(true);
-        QTRY_VERIFY(row->isVisible());
-        QCOMPARE(client.render()->vulkanSupport(), -1);
-        client.render()->finishVulkanProbeForTesting(1);
+        QVERIFY(row->isVisible());
+        auto* off = findItem(row, QStringLiteral("renderOffOption"));
         auto* vulkan = findItem(row, QStringLiteral("renderVulkanOption"));
         auto* openGl = findItem(row, QStringLiteral("renderOpenGlOption"));
-        QVERIFY(vulkan != nullptr && openGl != nullptr);
+        QVERIFY(off != nullptr && vulkan != nullptr && openGl != nullptr);
+        QVERIFY(off->property("selected").toBool());
+        QCOMPARE(client.render()->graphicsMode(), QStringLiteral("off"));
+        QCOMPARE(client.render()->hardwareAcceleration(), false);
+        QCOMPARE(client.render()->vulkanSupport(), -1);
+        const QPoint openGlCentre = openGl->mapToScene(QPointF(openGl->width() / 2, openGl->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, openGlCentre);
+        QCOMPARE(client.render()->graphicsMode(), QStringLiteral("opengl"));
+        QCOMPARE(client.render()->hardwareAcceleration(), true);
+        QVERIFY(client.render()->restartRequired());
         QVERIFY(openGl->property("selected").toBool());
+        client.render()->finishVulkanProbeForTesting(1);
         QVERIFY(!vulkan->property("available").toBool());
         QVERIFY(vulkan->property("tip").toString().contains(QStringLiteral("libvulkan.so.1")));
         TestSupport::waitForUiSettled(window, 500);
@@ -986,6 +993,12 @@ private slots:
         QVERIFY(vulkan->property("tip").toString().isEmpty());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, centre);
         QCOMPARE(client.render()->backendChoice(), QStringLiteral("vulkan"));
+        QCOMPARE(client.render()->graphicsMode(), QStringLiteral("vulkan"));
+        const QPoint offCentre = off->mapToScene(QPointF(off->width() / 2, off->height() / 2)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, offCentre);
+        QCOMPARE(client.render()->graphicsMode(), QStringLiteral("off"));
+        QCOMPARE(client.render()->hardwareAcceleration(), false);
+        QVERIFY(!client.render()->restartRequired());
         client.ui()->closeSettings();
     }
 

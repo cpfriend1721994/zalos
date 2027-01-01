@@ -20,12 +20,13 @@ ZSurface {
 
     MediaPickerState { id: picker }
 
-    component PickerSearch: ZTextField {
+    component PickerSearch: ZSearchField {
         id: search
         property alias delay: searchTimer.interval
         property bool focusOnOpen: true
         property bool clearsAtOnce: true
-        signal searchRequested()
+        signal queryReady()
+        debounceInterval: 0
         function stop(): void { searchTimer.stop(); }
         function takeFocus(): void { if (search.focusOnOpen && root.focusSearch) search.forceActiveFocus(); }
         Layout.fillWidth: true
@@ -34,7 +35,7 @@ ZSurface {
             searchTimer.restart();
             if (!search.clearsAtOnce || !TextUtils.isBlank(search.text)) return;
             searchTimer.stop();
-            search.searchRequested();
+            search.queryReady();
         }
         Component.onCompleted: search.takeFocus()
         Component.onDestruction: if (root.searchFocused) root.searchFocused = false
@@ -44,7 +45,7 @@ ZSurface {
         }
         Timer {
             id: searchTimer
-            onTriggered: search.searchRequested()
+            onTriggered: search.queryReady()
         }
     }
 
@@ -143,7 +144,7 @@ ZSurface {
                     event.accepted = true;
                 }
                 placeholderText: I18n.t("Tìm biểu tượng (ví dụ: cười, tim, :), cà phê)", "Search emoji (e.g. smile, heart, :), coffee)")
-                onSearchRequested: ZaloClient.emojis.search(emojiSearch.text)
+                onQueryReady: ZaloClient.emojis.search(emojiSearch.text)
             }
 
             Item {
@@ -267,7 +268,7 @@ ZSurface {
                     stickerSearch.stop();
                     ZaloClient.stickers.search(stickerSearch.text);
                 }
-                onSearchRequested: {
+                onQueryReady: {
                     if (ZaloClient.stickers.searchQuery !== "" || !TextUtils.isBlank(stickerSearch.text))
                         ZaloClient.stickers.search(stickerSearch.text);
                 }
@@ -457,9 +458,9 @@ ZSurface {
                 placeholderText: I18n.t("Tìm ảnh GIF", "Search GIFs")
                 onAccepted: {
                     gifSearch.stop();
-                    gifSearch.searchRequested();
+                    gifSearch.queryReady();
                 }
-                onSearchRequested: ZaloClient.gifs.search(TextUtils.trimmed(gifSearch.text))
+                onQueryReady: ZaloClient.gifs.search(TextUtils.trimmed(gifSearch.text))
             }
 
             ListView {

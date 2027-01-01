@@ -156,7 +156,8 @@ ColumnLayout {
                 ZButton {
                     objectName: "accentFromSystemButton"
                     visible: ThemeManager.systemAccentHex !== ""
-                    variant: "secondary"
+                    variant: "tonal"
+                    implicitHeight: Theme.dp26
                     text: I18n.t("Lấy màu hệ thống", "Use system color")
                     onClicked: ThemeManager.setCustomAccent(ThemeManager.systemAccentHex)
                 }

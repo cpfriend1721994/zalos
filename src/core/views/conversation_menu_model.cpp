@@ -42,9 +42,7 @@ ConversationMenuModel::ConversationMenuModel(QObject* parent) : ActionMenuModel(
 }
 
 void ConversationMenuModel::setSelection(ConversationSelection* selection) {
-    if (m_selection == selection) return;
-    m_selection = selection;
-    emit inputsChanged();
+    assign(m_selection, QPointer<ConversationSelection>(selection));
 }
 
 void ConversationMenuModel::fill(MenuRows& rows) {
@@ -139,37 +137,38 @@ void ConversationMenuModel::fillBulk(MenuRows& rows) {
     const bool pin = !state->allPinned();
     const bool read = state->anyUnread();
     rows.header(L("Đã chọn %1 hội thoại", "%1 conversations selected").arg(state->count()), Platform::MenuEntry::Kind::Caption);
-    rows.add(QStringLiteral("bulkPinRow"), "", pin ? L("Ghim hội thoại", "Pin conversations") : L("Bỏ ghim hội thoại", "Unpin conversations"),
+    rows.add(QStringLiteral("bulkPinRow"), "pin", pin ? L("Ghim hội thoại", "Pin conversations") : L("Bỏ ghim hội thoại", "Unpin conversations"),
              run([actions, ids, pin] { actions->pinConversations(ids, pin); }));
-    rows.add(QStringLiteral("bulkReadRow"), "", read ? L("Đánh dấu đã đọc", "Mark as read") : L("Đánh dấu chưa đọc", "Mark as unread"),
+    rows.add(QStringLiteral("bulkReadRow"), read ? "check" : "mark_unread",
+             read ? L("Đánh dấu đã đọc", "Mark as read") : L("Đánh dấu chưa đọc", "Mark as unread"),
              run([actions, ids, read] {
                  if (read) actions->markConversationsRead(ids);
                  else actions->markConversationsUnread(ids);
              }));
     if (state->allMuted()) {
-        rows.add(QStringLiteral("bulkUnmuteRow"), "", L("Bật thông báo", "Unmute"), run([actions, ids] { actions->muteConversationsFor(ids, 0); }));
+        rows.add(QStringLiteral("bulkUnmuteRow"), "bell", L("Bật thông báo", "Unmute"), run([actions, ids] { actions->muteConversationsFor(ids, 0); }));
     } else {
-        addMute(rows, "bulkMuteParentRow", "", [actions, ids, exit](int seconds) {
+        addMute(rows, "bulkMuteParentRow", "bell_off", [actions, ids, exit](int seconds) {
             actions->muteConversationsFor(ids, seconds);
             exit();
         });
     }
     if (m_client->labels()->loaded()) rows.divider("bulkLabelDivider");
-    addLabels(rows, "bulkLabelParentRow", "", state->commonLabelId(), [actions, ids, exit](int label) {
+    addLabels(rows, "bulkLabelParentRow", "label", state->commonLabelId(), [actions, ids, exit](int label) {
         actions->labelConversations(ids, label);
         exit();
     });
     if (m_client->serverSettings()->splitPriorityInbox()) {
         rows.divider("bulkMoveDivider");
         const bool archive = !state->allArchived();
-        rows.add(QStringLiteral("bulkArchiveRow"), "",
+        rows.add(QStringLiteral("bulkArchiveRow"), "archive",
                  archive ? L("Chuyển sang mục Khác", "Move to Other chats") : L("Đưa về hội thoại chính", "Move back to main chats"),
                  run([actions, ids, archive] { actions->archiveConversations(ids, archive); }));
     }
-    rows.add(QStringLiteral("bulkDeleteRow"), "", L("Xóa hội thoại", "Delete conversations"),
+    rows.add(QStringLiteral("bulkDeleteRow"), "trash", L("Xóa hội thoại", "Delete conversations"),
              [ids, selection] { ConfirmActions().deleteConversations(ids, selection); }).danger();
     rows.divider("bulkExitDivider");
-    rows.add(QStringLiteral("bulkExitRow"), "", L("Bỏ chọn tất cả", "Clear selection"), exit);
+    rows.add(QStringLiteral("bulkExitRow"), "close", L("Bỏ chọn tất cả", "Clear selection"), exit);
 }
 
 void ConversationMenuModel::fillSearchHit(MenuRows& rows) {

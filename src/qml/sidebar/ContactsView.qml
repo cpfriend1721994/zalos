@@ -149,11 +149,10 @@ Rectangle {
                         sourceComponent: ZSearchField {
                             id: compactSearchField
                             objectName: "contactsCompactSearch"
-                            showIcon: false
+                            iconSize: 15
                             startInset: Theme.dp8
                             endInset: Theme.dp8
                             placeholderText: I18n.t("Tìm kiếm", "Search")
-                            font.pixelSize: Theme.fontCaption
                             onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                             Component.onCompleted: compactSearchField.text = ZaloClient.contactModel.searchQuery
                         }

@@ -67,18 +67,10 @@ ColumnLayout {
     SettingsGroupCard {
         objectName: "generalGraphicsGroup"
 
-        SettingToggle {
-            setting: "hardwareAccelerationToggle"
-            subtitle: ZaloClient.render.accelerationFailed
-                      ? I18n.t("Đã tự tắt vì gặp lỗi ở lần mở trước, có thể bật lại để thử",
-                               "Turned off after failing last launch, turn it on to retry") : ""
-        }
         SettingChoice {
             id: renderBackendRow
             setting: "renderBackendRow"
-            readonly property bool wantProbe: ZaloClient.render.hardwareAcceleration
-            onWantProbeChanged: if (renderBackendRow.wantProbe) ZaloClient.render.probeVulkanSupport()
-            Component.onCompleted: if (renderBackendRow.wantProbe) ZaloClient.render.probeVulkanSupport()
+            Component.onCompleted: ZaloClient.render.probeVulkanSupport()
         }
     }
 

@@ -97,7 +97,6 @@ Item {
                     objectName: "infoDetailSearchField"
                     visible: detailView.searchOpen
                     Layout.fillWidth: true
-                    showIcon: false
                     placeholderText: detailView.info.searchHint
                     onSearchRequested: function(query: string): void { detailView.searchQuery = query; }
                     Keys.onEscapePressed: {

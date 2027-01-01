@@ -6127,6 +6127,62 @@ Item {
         client.ui()->setShowUserProfileModal(false);
     }
 
+    void testProfileStatusSitsBesideAvatarWithoutOverflowingTop() {
+        const QString peer = QStringLiteral("u-status-peer");
+        const QString me = QStringLiteral("u-me");
+        QString currentStatus;
+        TestSupport::LoopbackApi api([&](const TestSupport::LoopbackApi::Request& r) {
+            if (!r.target.contains(QStringLiteral("/api/social/friend/getprofiles/v2"))) return TestSupport::jsonEnvelope(1);
+            return TestSupport::jsonEnvelope(0, QJsonObject{{"changed_profiles", QJsonObject{{peer + "_0", QJsonObject{
+                {"displayName", QStringLiteral("Fixture Status Peer")}, {"gender", 1}, {"sdob", QStringLiteral("02/03/1994")},
+                {"status", currentStatus}}}}}});
+        });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(me);
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(me));
+        client.setFriendsForTesting({peer});
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1040, 680));
+        QVERIFY(window != nullptr);
+        const auto field = [window](const char* name) { return window->findChild<QQuickItem*>(QLatin1String(name)); };
+
+        currentStatus.clear();
+        client.viewProfile(peer);
+        QTRY_VERIFY(field("profileStatusCard") != nullptr && field("profileAvatarBorder") != nullptr && field("profileBody") != nullptr);
+        QTRY_VERIFY(!client.profile()->loading());
+        TestSupport::waitForUiSettled(window, 260);
+        QVERIFY(!field("profileStatusCard")->isVisible());
+
+        currentStatus = QStringLiteral("Đang làm việc");
+        client.viewProfile(peer);
+        QTRY_VERIFY(client.profile()->bio() == currentStatus && !client.profile()->loading());
+        TestSupport::waitForUiSettled(window, 260);
+        auto* card = field("profileStatusCard");
+        auto* avatar = field("profileAvatarBorder");
+        auto* body = field("profileBody");
+        QVERIFY(card->isVisible());
+        for (const QQuickItem* child : card->childItems()) QVERIFY(!child->inherits("Zalos::Core::Paint::IconItem"));
+        QVERIFY(card->x() >= avatar->x() + avatar->width());
+        QVERIFY(card->y() >= avatar->y() - 0.5);
+        QVERIFY(qAbs((card->y() + card->height() / 2.0) - (avatar->y() + avatar->height() / 2.0)) <= 1.0);
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_status_short.png"));
+
+        currentStatus = QStringLiteral("Trạng thái dài để kiểm tra bố cục không bao giờ vượt lên trên mép trên của ảnh đại diện.\nDòng hai.\nDòng ba.\nDòng bốn.");
+        client.viewProfile(peer);
+        QTRY_VERIFY(client.profile()->bio() == currentStatus && !client.profile()->loading());
+        TestSupport::waitForUiSettled(window, 260);
+        QVERIFY(card->isVisible());
+        QVERIFY(card->height() > avatar->height());
+        QVERIFY(qAbs(card->y() - avatar->y()) <= 1.0);
+        QVERIFY(body->y() >= card->y() + card->height());
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/ui_profile_status_long.png"));
+
+        client.ui()->setShowUserProfileModal(false);
+    }
+
     void testTodayPageShowsPeopleAndWritesAWish() {
         ZaloClient client;
         seedFriendsForToday(client);

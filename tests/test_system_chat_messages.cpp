@@ -2260,7 +2260,12 @@ Window {
         QTRY_VERIFY(countLabel() != nullptr);
         QCOMPARE(countLabel()->property("text").toString(), QString::fromUtf8("Đã chọn 1/100"));
         press(QStringLiteral("9901"), Qt::NoModifier);
-        QTRY_COMPARE(countLabel()->property("text").toString(), QString::fromUtf8("Bấm vào tin nhắn để chọn"));
+        QTRY_COMPARE(countLabel()->property("text").toString(), QString::fromUtf8("Đã chọn 0/100"));
+        QQuickItem* copyButton = findVisible(window->contentItem(), QStringLiteral("selectionCopyButton"));
+        QVERIFY(copyButton != nullptr && cancelButton() != nullptr);
+        TestSupport::waitForUiSettled(window, 400);
+        QTRY_VERIFY(cancelButton()->x() >= countLabel()->x() + countLabel()->width());
+        QTRY_VERIFY(cancelButton()->x() + cancelButton()->width() <= copyButton->x());
         press(QStringLiteral("9901"), Qt::NoModifier);
         press(QStringLiteral("9902"), Qt::NoModifier);
         QTRY_COMPARE(countLabel()->property("text").toString(), QString::fromUtf8("Đã chọn 2/100"));

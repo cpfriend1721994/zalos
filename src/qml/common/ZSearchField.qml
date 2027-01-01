@@ -18,17 +18,17 @@ FocusScope {
     readonly property alias searchIcon: icon
     property alias iconOverlay: icon.data
     property bool showIcon: true
-    property real iconSize: 15
+    property real iconSize: 16
     property color iconColor: ThemeManager.secondaryTextColor
     property real startInset: Theme.dp10
-    property real iconGap: Theme.dp8
+    property real iconGap: Theme.dp6
     property real endInset: Theme.dp10
-    property color fillColor: ThemeManager.inputFillColor
-    property color focusFillColor: box.fillColor
-    property color idleBorderColor: ThemeManager.controlBorderColor
+    property color fillColor: ThemeManager.pinnedColor
+    property color focusFillColor: ThemeManager.surfaceColor
+    property color idleBorderColor: "transparent"
     property color focusBorderColor: Theme.zaloBlue
     property real borderWidth: 1
-    property real cornerRadius: Theme.radiusSmall
+    property real cornerRadius: Theme.dp8
     property bool clearable: false
     property string clearObjectName: ""
     property real clearSize: Theme.dp28
@@ -113,6 +113,9 @@ FocusScope {
             rightPadding: 0
             clip: true
             framed: false
+            font.pixelSize: Theme.fontBody
+            placeholderTextColor: ThemeManager.secondaryTextColor
+            placeholderOnFocus: false
             onAccepted: box.accepted()
             onTextEdited: box.textEdited()
             onTextChanged: {

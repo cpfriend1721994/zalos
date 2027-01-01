@@ -37,6 +37,28 @@ void RenderSettings::setBackendChoice(const QString& value) {
     emit changed();
 }
 
+QString RenderSettings::graphicsMode() const {
+    return !m_hardwareAcceleration ? QStringLiteral("off") : m_backendChoice;
+}
+
+void RenderSettings::setGraphicsMode(const QString& value) {
+    const QString normalized = (value == QLatin1String("opengl") || value == QLatin1String("vulkan"))
+                                   ? value
+                                   : QStringLiteral("off");
+    if (normalized == graphicsMode()) return;
+    if (normalized == QLatin1String("off")) {
+        m_hardwareAcceleration = false;
+        RenderGuard::setHardwareAccelerationEnabled(false);
+    } else {
+        m_hardwareAcceleration = true;
+        m_accelerationFailed = false;
+        m_backendChoice = normalized;
+        RenderGuard::setHardwareAccelerationEnabled(true);
+        RenderGuard::setBackendChoice(normalized);
+    }
+    emit changed();
+}
+
 bool RenderSettings::softwareRenderer() const {
     return QQuickWindow::graphicsApi() == QSGRendererInterface::Software
         || QQuickWindow::sceneGraphBackend().compare(QLatin1String("software"), Qt::CaseInsensitive) == 0

@@ -46,7 +46,6 @@ ZConfirmDialog {
                 id: leaveOwnerSearch
                 visible: ownerRoster.allCount > 5
                 Layout.fillWidth: true
-                showIcon: false
                 placeholderText: I18n.t("Tìm thành viên...", "Search members...")
                 onSearchRequested: function(query: string): void { ownerRoster.filterByName(query); }
             }

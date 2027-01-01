@@ -22,7 +22,7 @@
 namespace Zalos::Core::Network {
 
 enum class Source { Preferences, Server, Autostart, Render, Updates, Client, Translator, Theme, Lock, Archive, Storage, ScreenshotKey };
-enum class When { Always, Tray, TrayAutostart, LoggedIn, InAppUpdates, Accelerated, ScreenshotKey };
+enum class When { Always, Tray, TrayAutostart, LoggedIn, InAppUpdates, ScreenshotKey };
 
 struct SettingText {
     const char* vi{""};
@@ -114,6 +114,7 @@ constexpr SettingOption kTranslationOptions[] = {
     {.name = "ru", .value = "ru", .label = {"Tiếng Nga", "Russian"}, .icon = "lang_ru"},
 };
 constexpr SettingOption kRenderOptions[] = {
+    {"renderOffOption", "off", {"Tắt", "Off"}},
     {"renderOpenGlOption", "opengl", {"OpenGL", "OpenGL"}},
     {"renderVulkanOption", "vulkan", {"Vulkan", "Vulkan"}},
 };
@@ -168,8 +169,6 @@ constexpr SettingSpec kSettings[] = {
     {"screenshotKeyToggle", Source::ScreenshotKey, "enabled",
      {"Phím chụp màn hình ở mọi ứng dụng", "Screenshot shortcut in every app"}, {}, When::ScreenshotKey},
     {"customWindowFrameRow", Source::Preferences, "customWindowFrame", {"Dùng khung cửa sổ của Zalos", "Use Zalos window frame"}, {}},
-    {"hardwareAccelerationToggle", Source::Render, "hardwareAcceleration",
-     {"Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)"}, {}},
 
     {"showBusinessButtonRow", Source::Preferences, "showBusinessButton", {"Công cụ zBusiness", "zBusiness tools"},
      {"Lối tắt danh mục sản phẩm và trả lời tự động", "Shortcut to product catalog and auto-reply"}},
@@ -251,8 +250,8 @@ constexpr SettingSpec kSettings[] = {
     {"translationRow", Source::Translator, "choice", {"Dịch tin nhắn", "Translate messages"},
      {"Nhấn chuột phải để dịch mọi ngôn ngữ sang %1", "Right-click a message to translate any language to %1"}, When::Always, nullptr, 1, 0,
      "translationCombo", 180, kTranslationOptions},
-    {"renderBackendRow", Source::Render, "backendChoice", {"Cách vẽ giao diện", "Rendering method"}, {}, When::Accelerated, nullptr, 1, 0,
-     "renderBackendOptions", 100, kRenderOptions, "vulkanSupport"},
+    {"renderBackendRow", Source::Render, "graphicsMode", {"Tăng tốc phần cứng (GPU)", "Hardware acceleration (GPU)"}, {}, When::Always, nullptr, 1, 0,
+     "renderBackendOptions", 86, kRenderOptions, "vulkanSupport"},
     {"themeLightRow", Source::Theme, "lightVariant", {"Kiểu Zalo Sáng", "Zalo Light style"}, {}, When::Always, nullptr, 1, 0,
      "themeVariantOptions", 110, kLightOptions},
     {"themeDarkRow", Source::Theme, "darkVariant", {"Kiểu Zalo Tối", "Zalo Dark style"}, {}, When::Always, nullptr, 1, 0,
@@ -368,7 +367,6 @@ bool SettingEntry::available() const {
     case When::TrayAutostart: return m_client->trayAvailable() && m_client->autostart()->enabled();
     case When::LoggedIn: return m_client->isLoggedIn();
     case When::InAppUpdates: return m_client->updates()->inAppUpdateSupported();
-    case When::Accelerated: return m_client->render()->hardwareAcceleration();
     case When::ScreenshotKey: return m_client->screenshotKey()->available() || m_client->screenshotKey()->enabled();
     }
     return true;
@@ -380,6 +378,12 @@ QString SettingEntry::subtitleNow(bool english) const {
         if (m_value == QLatin1String(option.value) && *option.hint.vi) return text(option.hint);
     }
     if (m_spec->source == Source::ScreenshotKey) return m_client->screenshotKey()->hint();
+    if (m_spec->source == Source::Render) {
+        return m_client->render()->accelerationFailed()
+                   ? text({"Đã tự tắt vì gặp lỗi ở lần mở trước, có thể bật lại để thử",
+                           "Turned off after failing last launch, turn it on to retry"})
+                   : QString();
+    }
     if (m_spec->source == Source::Translator) return text(m_spec->subtitle).arg(m_client->translator()->languageName(m_value, english));
     if (m_spec->source != Source::Archive || !m_spec->options.empty()) return text(m_spec->subtitle);
     if (!on()) return text({"Không tự lưu", "Not saved"});
