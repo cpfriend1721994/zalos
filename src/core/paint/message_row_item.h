@@ -74,8 +74,8 @@ class MessageRowItem : public DrawnItem {
     Q_PROPERTY(bool resendShown READ resendShown NOTIFY rowChanged FINAL)
     Q_PROPERTY(bool cancelShown READ cancelShown NOTIFY rowChanged FINAL)
     Q_PROPERTY(bool footerHosted READ footerHosted NOTIFY rowChanged FINAL)
-    Q_PROPERTY(QString statusLabel READ statusLabel NOTIFY rowChanged FINAL)
-    Q_PROPERTY(QString statusText READ statusText NOTIFY rowChanged FINAL)
+    Q_PROPERTY(QString statusLabel READ statusLabel NOTIFY statusTextChanged FINAL)
+    Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged FINAL)
     Q_PROPERTY(QColor statusColor READ statusColor NOTIFY rowChanged FINAL)
     Q_PROPERTY(QString timeText READ timeText NOTIFY rowChanged FINAL)
     Q_PROPERTY(bool seenSlot READ seenSlot NOTIFY rowChanged FINAL)
@@ -91,9 +91,10 @@ class MessageRowItem : public DrawnItem {
     Q_PROPERTY(bool headed READ headed NOTIFY rowChanged FINAL)
     Q_PROPERTY(bool hostsRareParts READ hostsRareParts NOTIFY hostingChanged FINAL)
     Q_PROPERTY(bool hostsParts READ hostsParts NOTIFY hostingChanged FINAL)
+    Q_PROPERTY(bool plainHosted READ plainHosted NOTIFY hostingChanged FINAL)
     Q_PROPERTY(QString translationState READ translationState WRITE setTranslationState NOTIFY hostingChanged FINAL)
     Q_PROPERTY(QString transcriptState READ transcriptState WRITE setTranscriptState NOTIFY hostingChanged FINAL)
-    Q_PROPERTY(qreal uploadProgress READ uploadProgress WRITE setUploadProgress NOTIFY rowChanged FINAL)
+    Q_PROPERTY(qreal uploadProgress READ uploadProgress WRITE setUploadProgress NOTIFY statusTextChanged FINAL)
     Q_PROPERTY(bool selected READ selected WRITE setSelected NOTIFY selectedChanged FINAL)
     Q_PROPERTY(bool selectingText READ selectingText WRITE setSelectingText NOTIFY selectingTextChanged FINAL)
     Q_PROPERTY(bool selectionMode READ selectionMode NOTIFY rowChanged FINAL)
@@ -128,7 +129,7 @@ class MessageRowItem : public DrawnItem {
     Q_PROPERTY(QQuickItem* plainPart READ plainPart WRITE setPlainPart NOTIFY partsChanged FINAL)
 
 public:
-    enum class Zone : quint8 { None, Avatar, Sender, Quote, Body, Link, Time };
+    enum class Zone : quint8 { None, Avatar, Sender, Quote, Body, Link, Time, Reminder };
 
     struct Parts {
         QRectF datePill;
@@ -146,6 +147,7 @@ public:
         QRectF body;
         QRectF note;
         QRectF plain;
+        QRectF noticeTime;
         QRectF content;
         qreal actionsTop{0.0};
         qreal height{0.0};
@@ -158,6 +160,7 @@ public:
         QString senderLabel;
         QString dateText;
         QString statusLabel;
+        QString reminderId;
         MessageFooterItem::Content footer;
         bool authorRight{false};
         bool searchHit{false};
@@ -166,6 +169,7 @@ public:
         bool resendShown{false};
         bool cancelShown{false};
         bool footerHosted{false};
+        bool waveOffered{false};
 
         friend bool operator==(const Look&, const Look&) = default;
     };
@@ -256,6 +260,7 @@ public:
     bool headed() const;
     bool hostsRareParts() const;
     bool hostsParts() const;
+    bool plainHosted() const;
     bool quoteShown() const { return !m_data.quoteMsgId.isEmpty() || !m_data.quoteText.isEmpty(); }
 
     QString translationState() const { return m_translationState; }
@@ -315,6 +320,7 @@ public:
 
 signals:
     void rowChanged();
+    void statusTextChanged();
     void hostingChanged();
     void payloadChanged();
     void scopeChanged();
@@ -338,6 +344,7 @@ signals:
     void authorClicked();
     void quoteClicked();
     void linkClicked(const QString& link);
+    void reminderClicked(const QString& eventId);
     void menuClicked(qreal x, qreal y);
     void textClicked();
     void textDoubleClicked(qreal x, qreal y);
@@ -376,6 +383,7 @@ private:
 
     Look look() const;
     QString statusLabelNow() const;
+    bool relabelUpload();
     void sync();
     void syncContext();
     void syncActivity();
@@ -405,6 +413,7 @@ private:
     void prepareText();
     Parts arrange();
     void arrangeBubble(Parts& parts, qreal top);
+    void arrangeNotice(Parts& parts, qreal top);
     void placeAvatar();
     void setHovered(bool hovered);
     void trackHover(const QPointF& position);
@@ -412,6 +421,8 @@ private:
     void setZone(Zone zone);
     void paintContent(QSGNode* parent, qreal dpr) const;
     void paintDate(QSGNode* parent, qreal dpr) const;
+    void paintNotice(QSGNode* parent) const;
+    void paintNoticeTime(QSGNode* parent) const;
     void paintReplyHint(QSGNode* parent, qreal dpr) const;
     void paintSelectionOverlay(QSGNode* parent, qreal dpr) const;
 

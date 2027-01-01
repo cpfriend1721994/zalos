@@ -831,6 +831,8 @@ set(ZALOS_APP_SOURCES
     src/core/platform/people_board.h
     src/core/paint/menu_row_item.h
     src/core/paint/menu_row_item.cpp
+    src/core/paint/message_action_bar_item.h
+    src/core/paint/message_action_bar_item.cpp
     src/core/paint/message_footer_item.h
     src/core/paint/message_footer_item.cpp
     src/core/paint/message_row_item.h

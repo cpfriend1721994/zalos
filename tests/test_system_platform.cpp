@@ -28,6 +28,7 @@
 #include "test_support_loopback.h"
 #include "core/platform/media_controls.h"
 #include "core/media/media_utils.h"
+#include "core/paint/message_action_bar_item.h"
 #include "core/paint/scene_paint.h"
 #include "core/paint/window_buffers.h"
 #include "core/platform/memory_map.h"
@@ -42,7 +43,9 @@
 #include "core/platform/screenshot_service.h"
 #include "core/network/zalo_session.h"
 #include "core/platform/single_instance.h"
+#include "core/platform/language.h"
 #include "core/platform/theme_manager.h"
+#include "core/platform/tooltip_controller.h"
 #include "core/media/voice_playback.h"
 #include "core/media/voice_recorder.h"
 #include "core/network/zalo_api_client.h"
@@ -73,6 +76,7 @@
 #include "views/bank_views.h"
 #include "views/annotation_canvas_item.h"
 #include "views/media_views.h"
+#include <QAccessible>
 #include <QJSEngine>
 #include <QLoggingCategory>
 #include <QQuickImageResponse>
@@ -1515,6 +1519,180 @@ private slots:
         QVERIFY(videoBounds.left() >= 0 && videoBounds.right() <= window->width());
         QVERIFY(videoBounds.top() >= 0 && videoBounds.bottom() <= window->height());
         window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_expired_video_actions.png"));
+
+        const QPointer<MessageActionBarItem> strip = qobject_cast<MessageActionBarItem*>(videoActions);
+        QVERIFY(strip);
+        const QRectF more = strip->zoneArea(MessageActionBarItem::Zone::More);
+        QTest::mouseMove(window, strip->mapToScene(more.center()).toPoint());
+        auto* tip = window->findChild<QObject*>(QStringLiteral("globalTooltip"));
+        QVERIFY(tip != nullptr);
+        QTRY_VERIFY_WITH_TIMEOUT(tip->property("opened").toBool(), 3000);
+        QVERIFY(strip);
+        QCOMPARE(strip->hoveredZone(), MessageActionBarItem::Zone::More);
+        QCOMPARE(tip->property("text").toString(), Zalos::Core::Platform::L("Thêm", "More"));
+        window->grabWindow().save(QStringLiteral(ZALOS_BUILD_DIR "/test_message_action_tip.png"));
+    }
+
+    void testMessageActionBarZones() {
+        using Zone = MessageActionBarItem::Zone;
+        QStringList shownTips;
+        ZaloClient client;
+        ThemeManager themeMgr;
+        Zalos::Core::Platform::TooltipController tips;
+        auto& language = Zalos::Core::Platform::Language::instance();
+        const bool savedEnglish = language.english();
+        const auto restore = qScopeGuard([&]() {
+            language.setEnglish(savedEnglish);
+            QAccessible::setActive(false);
+        });
+        language.setEnglish(false);
+        QAccessible::setActive(false);
+        QQmlEngine engine;
+        prepareEngine(engine);
+        QQmlComponent component(&engine);
+        component.setData(R"(
+import QtQuick
+import Zalos
+Window {
+    id: win
+    width: 320; height: 160; visible: true
+    property bool rowHovered: rowHover.hovered
+    property int rowTaps: 0
+    Item {
+        id: row
+        anchors.fill: win.contentItem
+        HoverHandler { id: rowHover }
+        MouseArea { anchors.fill: row; acceptedButtons: Qt.LeftButton | Qt.RightButton; onPressed: win.rowTaps++ }
+        ChatMessageActions { x: 100; y: 80; canReply: true; canForward: true }
+    }
+})", QUrl());
+        QScopedPointer<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        auto* window = qobject_cast<QQuickWindow*>(object.data());
+        QVERIFY(window != nullptr);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* bar = window->findChild<MessageActionBarItem*>(QStringLiteral("messageActions"));
+        QVERIFY(bar != nullptr);
+        QVERIFY2(bar->findChildren<QObject*>().size() <= 3, qPrintable(QString::number(bar->findChildren<QObject*>().size())));
+
+        for (const int percent : {100, 125, 150}) {
+            themeMgr.setInterfaceScalePercent(percent);
+            const auto dp = [&](int px) { return qreal(qRound(px * themeMgr.uiScale())); };
+            for (const bool reply : {false, true}) {
+                for (const bool forward : {false, true}) {
+                    bar->setCanReply(reply);
+                    bar->setCanForward(forward);
+                    QCOMPARE(bar->offers(Zone::Reply), reply);
+                    QCOMPARE(bar->offers(Zone::Forward), forward);
+                    QVERIFY(bar->offers(Zone::More));
+                    const int count = 1 + int(reply) + int(forward);
+                    QCOMPARE(bar->width(), count * dp(20) + (count - 1) * dp(1) + dp(4));
+                    QCOMPARE(bar->height(), dp(22));
+                    qreal right = 0.0;
+                    for (const Zone zone : {Zone::Reply, Zone::Forward, Zone::More}) {
+                        const QRectF area = bar->zoneArea(zone);
+                        QCOMPARE(area.isEmpty(), !bar->offers(zone));
+                        if (area.isEmpty()) continue;
+                        QCOMPARE(area.size(), QSizeF(dp(20), dp(18)));
+                        QCOMPARE(area.topLeft(), QPointF(area.topLeft().toPoint()));
+                        if (right > 0.0) QCOMPARE(area.left(), right + dp(1));
+                        right = area.right();
+                        QVERIFY(bar->boundingRect().contains(area));
+                    }
+                }
+            }
+        }
+        themeMgr.setInterfaceScalePercent(100);
+        QVERIFY(bar->offers(Zone::Reply) && bar->offers(Zone::Forward));
+
+        const auto at = [&](Zone zone) { return bar->mapToScene(bar->zoneArea(zone).center()).toPoint(); };
+        const QPoint away(20, 20);
+        connect(&tips, &Zalos::Core::Platform::TooltipController::changed, this, [&]() { shownTips.append(tips.text()); });
+        QTest::mouseMove(window, away);
+        QTRY_VERIFY(window->property("rowHovered").toBool());
+        const auto picture = [&](Zone zone) {
+            const QImage shot = window->grabWindow();
+            const qreal ratio = shot.width() / qreal(window->width());
+            const QRectF area = bar->mapRectToScene(bar->zoneArea(zone));
+            return shot.copy(QRectF(area.topLeft() * ratio, area.size() * ratio).toRect());
+        };
+        const QImage idleReply = picture(Zone::Reply);
+        const QImage idleMore = picture(Zone::More);
+        const std::pair<Zone, QString> labels[] = {
+            {Zone::Reply, QStringLiteral("Trả lời")}, {Zone::Forward, QStringLiteral("Chuyển tiếp")}, {Zone::More, QStringLiteral("Thêm")}};
+        for (const auto& [zone, label] : labels) {
+            QTest::mouseMove(window, at(zone));
+            QTRY_COMPARE(bar->hoveredZone(), zone);
+            QCOMPARE(tips.text(), label);
+            QCOMPARE(tips.delay(), 400);
+            QVERIFY(tips.target() != nullptr);
+            QCOMPARE(tips.target()->mapRectToScene(tips.target()->boundingRect()), bar->mapRectToScene(bar->zoneArea(zone)));
+            QCOMPARE(tips.target()->cursor().shape(), Qt::PointingHandCursor);
+            QVERIFY(window->property("rowHovered").toBool());
+        }
+        QCOMPARE(shownTips, (QStringList{QStringLiteral("Trả lời"), QString(), QStringLiteral("Chuyển tiếp"), QString(), QStringLiteral("Thêm")}));
+        QCOMPARE(picture(Zone::Reply), idleReply);
+        QVERIFY(picture(Zone::More) != idleMore);
+        language.setEnglish(true);
+        QCOMPARE(tips.text(), QStringLiteral("More"));
+        QTest::mouseMove(window, away);
+        QTRY_COMPARE(bar->hoveredZone(), Zone::None);
+        QVERIFY(tips.target() == nullptr && tips.text().isEmpty());
+        QCOMPARE(picture(Zone::More), idleMore);
+
+        QSignalSpy replied(bar, &MessageActionBarItem::replyRequested);
+        QSignalSpy forwarded(bar, &MessageActionBarItem::forwardRequested);
+        QSignalSpy menus(bar, &MessageActionBarItem::menuRequested);
+        const auto counts = [&]() { return QList<qsizetype>{replied.count(), forwarded.count(), menus.count()}; };
+        QTest::mouseClick(window, Qt::LeftButton, {}, at(Zone::Reply));
+        QCOMPARE(counts(), (QList<qsizetype>{1, 0, 0}));
+        QTest::mouseClick(window, Qt::LeftButton, {}, at(Zone::Forward));
+        QCOMPARE(counts(), (QList<qsizetype>{1, 1, 0}));
+        const QPoint corner = bar->mapToScene(bar->zoneArea(Zone::More).topLeft() + QPointF(5, 6)).toPoint();
+        QTest::mouseClick(window, Qt::LeftButton, {}, corner);
+        QCOMPARE(counts(), (QList<qsizetype>{1, 1, 1}));
+        const auto* anchor = menus.at(0).at(0).value<QQuickItem*>();
+        QVERIFY(anchor != nullptr);
+        QCOMPARE(anchor->mapToScene(QPointF(menus.at(0).at(1).toReal(), menus.at(0).at(2).toReal())).toPoint(), corner);
+        QCOMPARE(QPointF(menus.at(0).at(1).toReal(), menus.at(0).at(2).toReal()), QPointF(5, 6));
+        QCOMPARE(window->property("rowTaps").toInt(), 0);
+
+        QTest::mousePress(window, Qt::LeftButton, {}, at(Zone::Reply));
+        QTest::mouseMove(window, at(Zone::Forward));
+        QTRY_COMPARE(bar->hoveredZone(), Zone::None);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, at(Zone::Forward));
+        QTest::mousePress(window, Qt::LeftButton, {}, at(Zone::More));
+        QTest::mouseMove(window, away);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, away);
+        QCOMPARE(counts(), (QList<qsizetype>{1, 1, 1}));
+        QCOMPARE(window->property("rowTaps").toInt(), 0);
+        QTest::mouseClick(window, Qt::RightButton, {}, at(Zone::Reply));
+        QCOMPARE(counts(), (QList<qsizetype>{1, 1, 1}));
+        QCOMPARE(window->property("rowTaps").toInt(), 1);
+
+        QTest::mouseMove(window, at(Zone::Reply));
+        QTRY_COMPARE(bar->hoveredZone(), Zone::Reply);
+        bar->setCanReply(false);
+        QCOMPARE(bar->hoveredZone(), Zone::None);
+        QVERIFY(tips.target() == nullptr);
+
+        QAccessible::setActive(true);
+        QStringList names;
+        for (QQuickItem* zone : bar->childItems()) {
+            if (!zone->isVisible()) continue;
+            QAccessibleInterface* face = QAccessible::queryAccessibleInterface(zone);
+            QVERIFY(face != nullptr);
+            QCOMPARE(face->role(), QAccessible::Button);
+            names.append(face->text(QAccessible::Name));
+        }
+        QCOMPARE(names, (QStringList{QStringLiteral("Forward"), QStringLiteral("More")}));
+        QAccessible::queryAccessibleInterface(bar->childItems().constLast())->actionInterface()->doAction(QAccessibleActionInterface::pressAction());
+        QCOMPARE(counts(), (QList<qsizetype>{1, 1, 2}));
+
+        QTest::mouseMove(window, at(Zone::More));
+        QTRY_COMPARE(tips.text(), QStringLiteral("More"));
+        delete bar;
+        QVERIFY(tips.target() == nullptr && tips.text().isEmpty());
     }
 
     void testZaloApiClientEndpoints() {

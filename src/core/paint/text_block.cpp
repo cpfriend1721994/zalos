@@ -3,6 +3,7 @@
 #include "platform/icon_image_provider.h"
 
 #include <QAbstractTextDocumentLayout>
+#include <QFontMetricsF>
 #include <QQuickWindow>
 #include <QSGTextNode>
 #include <QTextBlock>
@@ -32,8 +33,9 @@ protected:
     }
 };
 
-QTextOption wrappingOption(const QString& text) {
-    QTextOption option(text.isRightToLeft() ? Qt::AlignRight | Qt::AlignAbsolute : Qt::AlignLeft);
+QTextOption wrappingOption(const QString& text, bool centered) {
+    const Qt::Alignment side = text.isRightToLeft() ? Qt::AlignRight | Qt::AlignAbsolute : Qt::Alignment(Qt::AlignLeft);
+    QTextOption option(centered ? Qt::Alignment(Qt::AlignHCenter) : side);
     option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     option.setUseDesignMetrics(!ScenePaint::nativeText());
     return option;
@@ -119,7 +121,7 @@ bool unescapeEntities(QStringView input, QString* out) {
     return true;
 }
 
-bool parseLeadingAnchorStyle(QStringView* view, QColor* linkColorOut) {
+bool parseLeadingAnchorStyle(QStringView* view, QColor* linkColorOut, bool* underlineOut) {
     const QStringView trimmed = view->trimmed();
     if (!trimmed.startsWith(QLatin1StringView("<style>"), Qt::CaseInsensitive)) return true;
     const qsizetype closeIdx = trimmed.indexOf(QLatin1StringView("</style>"), 7, Qt::CaseInsensitive);
@@ -144,7 +146,8 @@ bool parseLeadingAnchorStyle(QStringView* view, QColor* linkColorOut) {
             if (!c.isValid()) return false;
             *linkColorOut = c;
         } else if (prop.compare(QLatin1StringView("text-decoration"), Qt::CaseInsensitive) == 0) {
-            if (val.compare(QLatin1StringView("none"), Qt::CaseInsensitive) != 0) return false;
+            *underlineOut = val.compare(QLatin1StringView("underline"), Qt::CaseInsensitive) == 0;
+            if (!*underlineOut && val.compare(QLatin1StringView("none"), Qt::CaseInsensitive) != 0) return false;
         } else {
             return false;
         }
@@ -220,7 +223,8 @@ bool TextBlock::tryBuildFastFormats(const QString& html, const QColor& defaultLi
                                     QColor* effectiveLinkOut) {
     QStringView view(html);
     QColor parsedLinkColor;
-    if (!parseLeadingAnchorStyle(&view, &parsedLinkColor)) return false;
+    bool underlinedLinks = false;
+    if (!parseLeadingAnchorStyle(&view, &parsedLinkColor, &underlinedLinks)) return false;
     const QColor effectiveLink = defaultLinkColor.isValid() ? defaultLinkColor : parsedLinkColor;
     *effectiveLinkOut = effectiveLink;
 
@@ -335,6 +339,7 @@ bool TextBlock::tryBuildFastFormats(const QString& html, const QColor& defaultLi
                 fmt.setAnchor(true);
                 fmt.setAnchorHref(href);
                 if (effectiveLink.isValid()) fmt.setForeground(effectiveLink);
+                if (underlinedLinks) fmt.setFontUnderline(true);
                 stack.append({TagKind::Anchor, fmt, href, int(plain.size())});
             } else {
                 return false;
@@ -402,6 +407,12 @@ void TextBlock::setLineSpacingRatio(qreal ratio) {
     }
 }
 
+void TextBlock::setCentered(bool centered) {
+    if (m_centered == centered) return;
+    clear();
+    m_centered = centered;
+}
+
 void TextBlock::setPlain(const QString& text, const QFont& font, int maxLines) {
     if (!m_rich && !m_document && m_text == text && m_font == font && m_maxLines == maxLines && m_naturalWidth > 0.0) return;
     clear();
@@ -411,7 +422,7 @@ void TextBlock::setPlain(const QString& text, const QFont& font, int maxLines) {
     QString lines = text;
     lines.replace(QLatin1Char('\n'), QChar::LineSeparator);
     m_layout.setFont(font);
-    m_layout.setTextOption(wrappingOption(text));
+    m_layout.setTextOption(wrappingOption(text, m_centered));
     m_layout.setText(lines);
     measurePlain();
 }
@@ -433,7 +444,7 @@ void TextBlock::setRich(const QString& html, const QFont& font, const QColor& li
             m_links = std::move(links);
             m_linkColor = effectiveLink;
             m_layout.setFont(font);
-            m_layout.setTextOption(wrappingOption(plain));
+            m_layout.setTextOption(wrappingOption(plain, m_centered));
             m_layout.setText(plain);
             m_layout.setFormats(formats);
             measurePlain();
@@ -454,7 +465,7 @@ void TextBlock::setRich(const QString& html, const QFont& font, const QColor& li
         cursor.select(QTextCursor::Document);
         cursor.mergeBlockFormat(fmt);
     }
-    m_document->setDefaultTextOption(wrappingOption(m_document->toPlainText()));
+    m_document->setDefaultTextOption(wrappingOption(m_document->toPlainText(), m_centered));
     m_document->setTextWidth(-1.0);
     m_naturalWidth = qCeil(m_document->idealWidth());
 }
@@ -493,7 +504,7 @@ void TextBlock::fitPlain(qreal width) {
     const auto extraLead = [this](qreal lineHeight) {
         return m_lineSpacingRatio > 1.0 ? qreal(qRound(lineHeight * (m_lineSpacingRatio - 1.0))) : 0.0;
     };
-    if (m_unwrapped && width >= m_naturalWidth && !text.isRightToLeft()) {
+    if (m_unwrapped && !m_centered && width >= m_naturalWidth && !text.isRightToLeft()) {
         for (int i = 0; i < m_layout.lineCount(); ++i) {
             QTextLine line = m_layout.lineAt(i);
             if (i > 0) top += extraLead(line.height());
@@ -612,14 +623,28 @@ void TextBlock::paint(QSGNode* parent, QQuickWindow* window, const QPointF& posi
                 if (pos < lineEnd) appendRuns(line.glyphRuns(pos, lineEnd - pos), snapped, color);
             }
             if (m_elided) appendRuns(m_elided->layout()->glyphRuns(), snapped + QPointF(0.0, m_elidedTop), color);
+            const qreal room = m_width > 0.0 ? m_width : m_naturalWidth;
+            const qreal inset = m_centered ? qMax(0, qFloor((room - m_naturalWidth) / 2.0)) : 0.0;
             ScenePaint::addGlyphRuns(parent, window, std::move(spans),
-                                     QRectF(snapped, QSizeF(m_width > 0.0 ? m_width : m_naturalWidth, m_height)));
+                                     QRectF(snapped.x() + inset, snapped.y(), room - 2.0 * inset, m_height));
             return;
         }
         QSGTextNode* node = ScenePaint::createTextNode(window, color);
         if (whole > 0) node->addTextLayout(snapped, &m_layout, -1, -1, 0, whole);
         if (m_elided) node->addTextLayout(snapped + QPointF(0.0, m_elidedTop), m_elided->layout());
         parent->appendChildNode(node);
+    }
+}
+
+void TextBlock::paintUnderline(QSGNode* parent, QQuickWindow* window, const QPointF& position, const QColor& color) const {
+    const QPointF snapped = ScenePaint::snapPosition(window, position);
+    const QFontMetricsF metrics(m_font);
+    for (int i = 0; i < m_layout.lineCount(); ++i) {
+        const QTextLine line = m_layout.lineAt(i);
+        const QRectF ink = line.naturalTextRect();
+        ScenePaint::addFill(parent, window,
+                            QRectF(snapped.x() + ink.x(), qRound(snapped.y() + line.y() + line.ascent() + metrics.underlinePos()),
+                                   ink.width(), metrics.lineWidth()), color);
     }
 }
 

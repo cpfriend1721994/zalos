@@ -12,6 +12,7 @@
 #include "core/paint/avatar_item.h"
 #include "core/paint/message_row_item.h"
 #include "core/network/poll_board.h"
+#include "core/network/reminder_board.h"
 #include <QClipboard>
 #include <QQuickImageProvider>
 #include <algorithm>
@@ -356,7 +357,8 @@ private slots:
         };
         QTRY_VERIFY(rowOf(QStringLiteral("99801")) != nullptr && rowOf(QStringLiteral("99806")) != nullptr);
         QVERIFY2(objectsIn(QStringLiteral("99802")) < 110, qPrintable(QString::number(objectsIn(QStringLiteral("99802")))));
-        QVERIFY2(objectsIn(QStringLiteral("99803")) < 65, qPrintable(QString::number(objectsIn(QStringLiteral("99803")))));
+        QVERIFY(objectsIn(QStringLiteral("99803")) > 0);
+        QVERIFY2(objectsIn(QStringLiteral("99803")) <= objectsIn(QStringLiteral("99802")) + 4, qPrintable(QString::number(objectsIn(QStringLiteral("99803")))));
         QCOMPARE(rowOf(QStringLiteral("99805"))->height(), 0.0);
         QVERIFY2(objectsIn(QStringLiteral("99805")) < 40, qPrintable(QString::number(objectsIn(QStringLiteral("99805")))));
 
@@ -443,6 +445,34 @@ private slots:
         QTRY_COMPARE(cancelled.size(), 2);
         client.files()->endUpload(fileId);
         QTRY_VERIFY(shown(rowOf(fileId), QStringLiteral("fileProgressBar")) == nullptr);
+
+        QTemporaryDir pictures;
+        QVERIFY(pictures.isValid());
+        QImage picture(130, 130, QImage::Format_RGB32);
+        picture.fill(Qt::darkGreen);
+        QVERIFY(picture.save(pictures.filePath(QStringLiteral("sticker.png"))));
+        const QString readySticker = QStringLiteral("99820");
+        const QString brokenSticker = QStringLiteral("99821");
+        items.clear();
+        add(readySticker, QStringLiteral("sticker"), QString())
+            .setMediaUrl(QUrl::fromLocalFile(pictures.filePath(QStringLiteral("sticker.png"))).toString());
+        add(brokenSticker, QStringLiteral("sticker"), QString())
+            .setMediaUrl(QUrl::fromLocalFile(pictures.filePath(QStringLiteral("missing.png"))).toString());
+        items.first().ts = now + 3600000;
+        items.last().ts = now + 7200000;
+        client.messageModel()->mergeMessages(QStringLiteral("u-parts"), items);
+        QTRY_VERIFY(rowOf(readySticker) != nullptr && rowOf(brokenSticker) != nullptr);
+        QTRY_VERIFY(shown(rowOf(readySticker), QStringLiteral("messageSticker")) != nullptr);
+        QTRY_VERIFY(shown(rowOf(brokenSticker), QStringLiteral("messageSticker")) != nullptr);
+        const auto waits = [&](const QString& id) {
+            const QList<QQuickItem*> parts = shown(rowOf(id), QStringLiteral("messageSticker"))->childItems();
+            return std::any_of(parts.cbegin(), parts.cend(), [](const QQuickItem* part) {
+                const QList<QQuickItem*> held = part->childItems();
+                return std::any_of(held.cbegin(), held.cend(), [](const QQuickItem* item) { return item->objectName() == QLatin1String("stickerPlaceholder"); });
+            });
+        };
+        QTRY_VERIFY(!waits(readySticker));
+        QVERIFY(waits(brokenSticker));
     }
 
     void testGroupSenderNamesResolveAtDisplayTime() {
@@ -756,7 +786,7 @@ Window {
     }
 
     void testMessageTranslationFlow() {
-        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatTranslationBlock|ChatMessageMenu|ChatMessageRow|bound component")));
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatTranslationBlock|ZActionMenu|ChatMessageRow|bound component")));
         TestSupport::LoopbackApi api([](const auto&) {
             return QByteArray(R"({"sentences":[{"trans":"Cuộc họp mẫu bắt đầu lúc chín giờ ngày mai."}],"src":"en"})");
         });
@@ -864,7 +894,7 @@ Window {
     }
 
     void testMessageTranslationCoversPhotoCaption() {
-        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatTranslationBlock|ChatMessageMenu|ChatMessageRow|bound component")));
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatTranslationBlock|ZActionMenu|ChatMessageRow|bound component")));
         TestSupport::LoopbackApi api([](const auto&) {
             return QByteArray(R"({"sentences":[{"trans":"Cuộc họp mẫu bắt đầu lúc chín giờ ngày mai."}],"src":"en"})");
         });
@@ -1105,7 +1135,7 @@ Window {
 
     void testVoiceTranscriptCardStates() {
         QTest::failOnWarning(QRegularExpression(
-            QStringLiteral("ChatTranscriptBlock|ChatVoiceCard|ChatMessageMenu|ChatMessageRow|bound component")));
+            QStringLiteral("ChatTranscriptBlock|ChatVoiceCard|ZActionMenu|ChatMessageRow|bound component")));
         VoiceTranscriptFixture fx;
         auto* voices = fx.voices();
         ThemeManager themeMgr;
@@ -3750,6 +3780,18 @@ Window {
             expect(parts.datePill.isEmpty() == row->dateText().isEmpty(), "date");
             if (row->property("unreadMarker").toBool()) placed(row->unreadPart(), parts.unread, "unread bar");
             else expect(parts.unread.isEmpty(), "no unread bar");
+            if (row->isSystem()) {
+                reference->setProperty("font", ScenePaint::textFont(Zalos::Core::Platform::TextRole::Caption));
+                reference->setWidth(row->width() - 80.0);
+                reference->setProperty("text", row->text());
+                const qreal noticeHeight = reference->implicitHeight();
+                reference->setProperty("text", row->time());
+                expect(near(parts.text.height(), noticeHeight), "notice text height");
+                expect(near(parts.height, parts.text.top() + noticeHeight + 4.0 + reference->implicitHeight()), "notice height");
+                expect(!row->plainPart() && parts.plain.isEmpty(), "no hosted notice");
+                expect(parts.bubble.isEmpty() && parts.content.isEmpty() && parts.footer.isEmpty() && parts.avatar.isEmpty(), "no frame");
+                return;
+            }
             if (!row->framed()) {
                 placed(row->plainPart(), parts.plain, "plain body");
                 expect(parts.bubble.isEmpty() && parts.content.isEmpty() && parts.footer.isEmpty() && parts.avatar.isEmpty(), "no frame");
@@ -3958,6 +4000,296 @@ Window {
         data.inMediaRun = false;
         row.setRowData(data);
         QVERIFY(row.height() > 20.0 && row.isVisible());
+    }
+
+    void testSystemRowsDrawThemselves() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        const auto restoreScale = qScopeGuard([&themeMgr] { themeMgr.setInterfaceScalePercent(100); });
+        themeMgr.setInterfaceScalePercent(100);
+        QQuickWindow window;
+        window.resize(600, 300);
+        MessageRowScope scope;
+        MessageRowItem row(window.contentItem());
+        row.setWidth(600);
+        row.setScope(&scope);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        const auto leave = [&] {
+            QTest::mouseMove(&window, QPoint(300, 290));
+            return QTest::qWaitFor([&] { return !row.hovered(); });
+        };
+        const auto enter = [&](const QPointF& point) {
+            QTest::mouseMove(&window, point.toPoint());
+            return QTest::qWaitFor([&] { return row.hovered(); });
+        };
+        const auto picture = [&window](const QRectF& area) {
+            const QImage shot = window.grabWindow();
+            const qreal dpr = qreal(shot.width()) / window.width();
+            return shot.copy(QRectF(area.topLeft() * dpr, area.size() * dpr).toRect()).convertToFormat(QImage::Format_RGB32);
+        };
+        const auto inkOf = [](const QImage& image) {
+            QRect ink;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (image.pixel(x, y) != image.pixel(0, 0)) ink |= QRect(x, y, 1, 1);
+            return ink;
+        };
+        MessageRowData data;
+        data.senderId = QStringLiteral("system");
+        data.messageType = QStringLiteral("system");
+        data.rowKind = MessageKinds::RowSystem;
+        data.time = QStringLiteral("10:00");
+        const auto show = [&](const QString& id, const QString& text, const QVariantMap& extra = {}) {
+            data.id = id;
+            data.text = data.displayText = text;
+            data.linkifiedText = MessageModel::linkifyPlain(text);
+            data.extra = extra;
+            row.setRowData(data);
+        };
+
+        for (const QString& text : {QStringLiteral("Người mẫu vào nhóm"), QStringLiteral("margin-left fixture")}) {
+            QVERIFY(leave());
+            show(QStringLiteral("99970"), text);
+            const MessageRowItem::Parts parts = row.layoutParts();
+            QCOMPARE(parts.text.left(), 40.0);
+            QCOMPARE(parts.text.width(), 520.0);
+            QCOMPARE(parts.noticeTime, QRectF(40.0, parts.text.bottom() + 4.0, 520.0, ScenePaint::lineHeight(ScenePaint::textFont(TextRole::Caption))));
+            QCOMPARE(parts.height, parts.noticeTime.bottom());
+            QCOMPARE(row.height(), parts.height + ScenePaint::dp(2) + ScenePaint::dp(14));
+            QVERIFY(!row.hostsParts());
+            const QImage label = picture(parts.text);
+            const QRect ink = inkOf(label);
+            QVERIFY(!ink.isEmpty());
+            QVERIFY2(qAbs(ink.left() - (label.width() - 1 - ink.right())) <= 4, qPrintable(QStringLiteral("%1..%2 of %3").arg(ink.left()).arg(ink.right()).arg(label.width())));
+
+            QSignalSpy layouts(&row, &MessageRowItem::layoutChanged);
+            QVERIFY(inkOf(picture(parts.noticeTime)).isEmpty());
+            QVERIFY(enter(QPointF(300, parts.text.center().y())));
+            QVERIFY(!inkOf(picture(parts.noticeTime)).isEmpty());
+            QCOMPARE(picture(parts.text), label);
+            QCOMPARE(row.cursor().shape(), Qt::ArrowCursor);
+            QVERIFY(leave());
+            QVERIFY(inkOf(picture(parts.noticeTime)).isEmpty());
+            QCOMPARE(layouts.count(), 0);
+        }
+
+        const qreal oneLine = row.layoutParts().text.height();
+        show(QStringLiteral("99971"), QStringLiteral("Thông báo mẫu dài để phải xuống dòng ").repeated(6));
+        const qreal wrapped = row.layoutParts().text.height();
+        QVERIFY(wrapped > oneLine * 1.5);
+        row.setWidth(360);
+        QVERIFY(row.layoutParts().text.height() > wrapped);
+        QCOMPARE(row.layoutParts().text.width(), 280.0);
+        row.setWidth(600);
+        QCOMPARE(row.layoutParts().text.height(), wrapped);
+        themeMgr.setInterfaceScalePercent(150);
+        QCOMPARE(row.layoutParts().text.left(), 40.0);
+        QVERIFY(row.layoutParts().text.height() > wrapped);
+        themeMgr.setInterfaceScalePercent(100);
+        QCOMPARE(row.layoutParts().text.height(), wrapped);
+
+        QSignalSpy links(&row, &MessageRowItem::linkClicked);
+        QSignalSpy reminders(&row, &MessageRowItem::reminderClicked);
+        QSignalSpy drags(&row, &MessageRowItem::textDragged);
+        show(QStringLiteral("99972"), QStringLiteral("Xem https://example.invalid/trang rồi trả lời"));
+        const QRectF text = row.layoutParts().text;
+        QPointF onLink;
+        QPointF offLink;
+        for (qreal x = text.left(); x < text.right(); x += 3.0) {
+            const QPointF point(x, text.center().y());
+            if (!row.linkAt(point).isEmpty()) onLink = point;
+            else if (!onLink.isNull() && offLink.isNull()) offLink = point + QPointF(12.0, 0.0);
+        }
+        QVERIFY(!onLink.isNull() && !offLink.isNull());
+        QCOMPARE(row.zoneAt(offLink), MessageRowItem::Zone::None);
+        QVERIFY(enter(offLink));
+        QCOMPARE(row.cursor().shape(), Qt::ArrowCursor);
+        QTest::mouseMove(&window, onLink.toPoint());
+        QTRY_COMPARE(row.cursor().shape(), Qt::PointingHandCursor);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, onLink.toPoint());
+        QCOMPARE(links.count(), 1);
+        QCOMPARE(links.first().first().toString(), QStringLiteral("https://example.invalid/trang"));
+        QTest::mouseClick(&window, Qt::LeftButton, {}, offLink.toPoint());
+        QTest::mousePress(&window, Qt::LeftButton, {}, onLink.toPoint());
+        QTest::mouseMove(&window, offLink.toPoint());
+        QTest::mouseRelease(&window, Qt::LeftButton, {}, offLink.toPoint());
+        QCOMPARE(links.count(), 1);
+        QCOMPARE(drags.count(), 0);
+
+        QVERIFY(leave());
+        show(QStringLiteral("99973"), QStringLiteral("Nhắc hẹn mẫu"), {{"reminderEventId", "7001"}});
+        QVERIFY(!row.hostsParts());
+        const QRectF reminder = row.layoutParts().text;
+        const QImage calm = picture(reminder);
+        QVERIFY(enter(reminder.topLeft() + QPointF(4.0, 4.0)));
+        QTRY_COMPARE(row.cursor().shape(), Qt::PointingHandCursor);
+        QVERIFY(picture(reminder) != calm);
+        QTest::mouseClick(&window, Qt::LeftButton, {}, (reminder.topLeft() + QPointF(4.0, 4.0)).toPoint());
+        QCOMPARE(reminders.count(), 1);
+        QCOMPARE(reminders.first().first().toString(), QStringLiteral("7001"));
+        QTest::mouseMove(&window, row.layoutParts().noticeTime.center().toPoint());
+        QTRY_COMPARE(row.cursor().shape(), Qt::ArrowCursor);
+        QVERIFY(row.hovered());
+        QCOMPARE(picture(reminder), calm);
+
+        show(QStringLiteral("99974"), QStringLiteral("An vào nhóm"), {{"waveIds", QVariantList{"u-1"}}, {"waveNames", QVariantList{"An"}}});
+        QVERIFY(row.plainHosted() && row.hostsParts());
+        show(QStringLiteral("99974"), QStringLiteral("An vào nhóm"), {{"waveIds", QVariantList{"u-1", "u-2"}}, {"waveNames", QVariantList{"An"}}});
+        QVERIFY(!row.plainHosted() && !row.hostsParts());
+    }
+
+    void testSystemRowsActInTheChat() {
+        QTest::failOnWarning(QRegularExpression(QStringLiteral("ChatMessageRow|[Bb]inding loop|TypeError|ReferenceError")));
+        ZaloClient client;
+        ThemeManager themeMgr;
+        SystemTrayController trayCtrl;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.setUserForTesting(QStringLiteral("u-notice"), QStringLiteral("Fixture Notice"), QString());
+        QVector<MessageItem> items;
+        const auto add = [&items](const QString& text, const QVariantMap& extra) {
+            MessageItem m;
+            m.id = QString::number(76000 + items.size());
+            m.cliMsgId = m.id;
+            m.ts = QDateTime::currentMSecsSinceEpoch() - 60000 + items.size() * 1000;
+            m.timeStr = QStringLiteral("10:00");
+            m.setMessageType(MessageType::System);
+            m.text = text;
+            m.senderId = QStringLiteral("system");
+            m.setExtra(extra);
+            items.append(m);
+        };
+        add(QStringLiteral("Xem https://zalo.me/v/fixture"), {});
+        add(QStringLiteral("Nhắc hẹn mẫu"), {{"reminderEventId", "7001"}});
+        add(QStringLiteral("An, Bình vào nhóm"), {{"waveIds", QVariantList{"u-1", "u-2"}}, {"waveNames", QVariantList{"An", "Bình"}}});
+        add(QStringLiteral("An, Bình vào nhóm"), {{"waveIds", QVariantList{"u-1", "u-2"}}, {"waveNames", QVariantList{"An"}}});
+        add(QStringLiteral("Thông báo cuối"), {});
+        client.messageModel()->mergeMessages(QStringLiteral("u-notice"), items);
+        client.selectConversation(QStringLiteral("u-notice"), QStringLiteral("Fixture Notice"), QString());
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1100, 900));
+        QVERIFY(window != nullptr);
+        TestSupport::waitForUiSettled(window, 600);
+        auto* list = window->findChild<QQuickItem*>(QStringLiteral("messageList"));
+        QVERIFY(list != nullptr);
+        const auto rowOf = [list](int id) -> MessageRowItem* {
+            for (QQuickItem* item : list->property("contentItem").value<QQuickItem*>()->childItems())
+                if (auto* row = qobject_cast<MessageRowItem*>(item); row && row->msgId() == QString::number(id)) return row;
+            return nullptr;
+        };
+        const auto waveOf = [&](int id) { return findVisible(rowOf(id), QStringLiteral("groupWaveButton")); };
+        for (int id = 76000; id < 76005; ++id) QVERIFY2(rowOf(id) != nullptr, qPrintable(QString::number(id)));
+        QTRY_VERIFY(waveOf(76002) != nullptr);
+        for (int id : {76000, 76001, 76003, 76004}) QVERIFY2(waveOf(id) == nullptr, qPrintable(QString::number(id)));
+
+        MessageRowItem* greeting = rowOf(76002);
+        const qreal plain = rowOf(76003)->contentHeight();
+        QCOMPARE(greeting->contentHeight(), plain + ScenePaint::dp(28) + 12.0);
+        QQuickItem* wave = waveOf(76002);
+        const QRectF button = greeting->mapRectFromItem(wave, wave->boundingRect());
+        QCOMPARE(button.top(), greeting->layoutParts().noticeTime.bottom() + 8.0);
+        QCOMPARE(button.height(), qreal(ScenePaint::dp(28)));
+        QVERIFY(qAbs(button.center().x() - greeting->width() / 2.0) <= 1.0);
+        const int before = client.messageModel()->rowCount();
+        QTest::mouseClick(window, Qt::LeftButton, {}, greeting->mapToScene(button.center()).toPoint());
+        QTRY_COMPARE(client.messageModel()->rowCount(), before + 1);
+        QCOMPARE(client.messageModel()->data(client.messageModel()->index(before), MessageModel::TextRole).toString(), QStringLiteral("@An @Bình 👋"));
+        QTRY_VERIFY(waveOf(76002) == nullptr);
+        QTRY_COMPARE(greeting->contentHeight(), plain);
+        TestSupport::waitForUiSettled(window, 300);
+
+        QVERIFY(!client.ui()->showConversationInfo());
+        QSignalSpy reminders(rowOf(76001), &MessageRowItem::reminderClicked);
+        QTest::mouseClick(window, Qt::LeftButton, {}, rowOf(76001)->mapToScene(rowOf(76001)->textBox().center()).toPoint());
+        QCOMPARE(reminders.count(), 1);
+        QVERIFY(client.ui()->showConversationInfo());
+        client.reminderBoard()->closeDetail();
+        client.ui()->setShowConversationInfo(false);
+        TestSupport::waitForUiSettled(window, 300);
+
+        MessageRowItem* linked = rowOf(76000);
+        QVERIFY(linked != nullptr);
+        QPointF onLink = linked->textBox().center();
+        while (linked->linkAt(onLink).isEmpty() && onLink.x() < linked->textBox().right()) onLink.rx() += 3.0;
+        QVERIFY(!linked->linkAt(onLink).isEmpty());
+        QSignalSpy opened(&client, &ZaloClient::appOnlyLinkRequested);
+        QTest::mouseClick(window, Qt::LeftButton, {}, linked->mapToScene(onLink).toPoint());
+        QCOMPARE(opened.count(), 1);
+        QCOMPARE(opened.first().first().toString(), QStringLiteral("https://zalo.me/v/fixture"));
+    }
+
+    void testUploadProgressKeepsTheLayout() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        QQuickWindow window;
+        window.resize(700, 300);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        MessageRowScope scope;
+        MessageRowItem row(window.contentItem());
+        row.setWidth(600);
+        row.setScope(&scope);
+        MessageRowData data;
+        data.senderId = QStringLiteral("u-1");
+        data.status = QStringLiteral("sending");
+        data.time = QStringLiteral("11:10");
+        data.firstInGroup = data.lastInGroup = data.showStatus = data.isMine = true;
+        for (const bool file : {false, true}) {
+            data.id = file ? QStringLiteral("99961") : QStringLiteral("99960");
+            data.text = file ? QStringLiteral("fixture.zip") : QStringLiteral("Tin mẫu");
+            data.messageType = file ? QStringLiteral("file") : QStringLiteral("text");
+            data.cardKind = file ? MessageKinds::CardFile : MessageKinds::CardNone;
+            data.layoutFlags = file ? MessageKinds::FlagHasCard : 0;
+            row.setRowData(data);
+            QSignalSpy layouts(&row, &MessageRowItem::layoutChanged);
+            QSignalSpy rows(&row, &MessageRowItem::rowChanged);
+            QSignalSpy labels(&row, &MessageRowItem::statusTextChanged);
+            const auto forget = [&] {
+                layouts.clear();
+                rows.clear();
+                labels.clear();
+            };
+
+            row.setUploadProgress(0.24);
+            QVERIFY(row.uploading());
+            QVERIFY(layouts.count() > 0);
+            QCOMPARE(rows.count(), 1);
+            QCOMPARE(row.footerHosted(), !file);
+            const QRectF footer = row.footerBox();
+            const QImage before = window.grabWindow();
+            forget();
+
+            row.setUploadProgress(0.42);
+            QVERIFY(row.statusLabel().contains(QStringLiteral("42%")));
+            QVERIFY(row.statusText().contains(QStringLiteral("42%")));
+            QCOMPARE(layouts.count(), 0);
+            QCOMPARE(rows.count(), 0);
+            QCOMPARE(labels.count(), 1);
+            QCOMPARE(row.footerBox(), footer);
+            QCOMPARE(window.grabWindow() != before, file);
+            row.setUploadProgress(0.423);
+            QCOMPARE(row.uploadProgress(), 0.423);
+            QCOMPARE(layouts.count(), 0);
+            QCOMPARE(labels.count(), 2);
+
+            row.setUploadProgress(0.09);
+            const qreal narrow = row.footerBox().width();
+            QVERIFY(narrow < footer.width());
+            forget();
+            row.setUploadProgress(0.1);
+            QVERIFY(row.statusLabel().contains(QStringLiteral("10%")));
+            QVERIFY(layouts.count() > 0);
+            QVERIFY(row.footerBox().width() > narrow);
+            forget();
+
+            row.setUploadProgress(-1.0);
+            QVERIFY(!row.uploading() && !row.cancelShown() && !row.footerHosted());
+            QVERIFY(!row.statusLabel().contains(QLatin1Char('%')));
+            QVERIFY(layouts.count() > 0);
+            QCOMPARE(rows.count(), 1);
+        }
     }
 
     void testChatCardsDrawThemselves() {

@@ -30,10 +30,16 @@ MessageRowItem {
     onAuthorClicked: { if (msgRow.senderId !== "") ZaloClient.viewProfile(msgRow.senderId); }
     onQuoteClicked: msgRow.jumpToMessageRequested(msgRow.quoteMsgId, ZaloClient.quoteFallbackId(msgRow.msgId, msgRow.quoteMsgId))
     onLinkClicked: function(link: string): void { msgRow.openLink(link); }
+    onReminderClicked: function(eventId: string): void {
+        ZaloClient.ui.showConversationInfo = true;
+        ZaloClient.reminderBoard.openDetail(eventId);
+    }
     onMenuClicked: function(x: real, y: real): void { msgRow.openMessageMenuRequested(msgRow, msgRow.menuInfo(), x, y); }
 
     function openLink(link: string): void {
-        if (TextUtils.startsWith(link, "zalos-mention:")) {
+        if (msgRow.isSystem) {
+            ZaloClient.links.openLink(link);
+        } else if (TextUtils.startsWith(link, "zalos-mention:")) {
             const uid = TextUtils.substring(link, 14, link.length);
             if (uid !== "-1") ZaloClient.viewProfile(uid);
         } else {
@@ -146,10 +152,11 @@ MessageRowItem {
 
             Loader {
                 id: plainLoader
-                active: !msgRow.framed && !(msgRow.rowKind === ChatMessageRow.RowPoll && msgRow.isRecalled)
+                property bool waved: false
+                active: msgRow.plainHosted && (!msgRow.isSystem || (!plainLoader.waved && ZaloClient.composerLockReason === ""))
                 sourceComponent: {
                     switch (msgRow.rowKind) {
-                    case ChatMessageRow.RowSystem: return systemRowComponent;
+                    case ChatMessageRow.RowSystem: return waveRowComponent;
                     case ChatMessageRow.RowEcard: return ecardRowComponent;
                     case ChatMessageRow.RowPoll: return pollRowComponent;
                     default: return null;
@@ -158,57 +165,16 @@ MessageRowItem {
             }
 
             Component {
-                id: systemRowComponent
-                ColumnLayout {
-                    spacing: 4
-
-                    ZRichText {
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 40
-                        Layout.rightMargin: 40
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideNone
-                        text: systemLinkMouse.enabled ? msgRow.text : msgRow.linkifiedText
-                        textFormat: systemLinkMouse.enabled ? Text.PlainText : Text.StyledText
-                        font.pixelSize: Theme.fontCaption
-                        font.underline: systemLinkMouse.enabled && systemLinkMouse.containsMouse
-                        color: systemLinkMouse.enabled ? Theme.linkColor : ThemeManager.secondaryTextColor
-
-                        MouseArea {
-                            id: systemLinkMouse
-                            anchors.fill: parent
-                            enabled: msgRow.isSystem && rowExtra.hasReminderEvent
-                            hoverEnabled: true
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: {
-                                ZaloClient.ui.showConversationInfo = true;
-                                if (rowExtra.reminderEventId !== "") ZaloClient.reminderBoard.openDetail(rowExtra.reminderEventId);
-                            }
-                        }
-                    }
-
-                    ZHint {
-                        opacity: msgRow.hovered ? 1 : 0
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 40
-                        Layout.rightMargin: 40
-                        horizontalAlignment: Text.AlignHCenter
-                        text: TextUtils.fullTimestamp(msgRow.ts, msgRow.time)
-                    }
-
+                id: waveRowComponent
+                Item {
+                    id: waveRow
+                    implicitHeight: waveButton.height + 8
                     ZTile {
                         id: waveButton
                         objectName: "groupWaveButton"
-                        property bool waved: false
-                        readonly property int waveCount: rowExtra.waveCount
-                        readonly property int waveNameCount: rowExtra.waveNameCount
-                        visible: waveButton.waveCount > 0 && waveButton.waveCount === waveButton.waveNameCount
-                                 && !waveButton.waved && ZaloClient.composerLockReason === ""
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: 4
-                        Layout.bottomMargin: 4
-                        Layout.preferredHeight: Theme.dp28
+                        anchors.horizontalCenter: waveRow.horizontalCenter
+                        y: 4
+                        height: Theme.dp28
                         leftInset: Theme.dp12
                         rightInset: Theme.dp12
                         radius: height / 2
@@ -219,7 +185,7 @@ MessageRowItem {
                         fontPx: Theme.fontCaption
                         onClicked: {
                             ZaloClient.sendMessageWithMentions(rowExtra.waveText(), rowExtra.waveMentions());
-                            waveButton.waved = true;
+                            plainLoader.waved = true;
                         }
                     }
                 }
@@ -311,22 +277,25 @@ MessageRowItem {
                         fallbackUrl: msgRow.mediaUrl
                         playing: msgRow.visible && msgRow.inViewport
                     }
-                    Rectangle {
-                        id: stickerPlaceholder
+                    Loader {
                         anchors.fill: stickerBox
-                        visible: stickerImage.status !== Image.Ready
-                        radius: 12
-                        color: Theme.mediaPlaceholder
-                        Column {
-                            id: stickerFallbackCol
-                            anchors.centerIn: stickerPlaceholder
-                            spacing: 6
-                            ZIcon { anchors.horizontalCenter: stickerFallbackCol.horizontalCenter; name: "sticker"; size: 32; color: ThemeManager.secondaryTextColor }
-                            ZHint {
-                                anchors.horizontalCenter: stickerFallbackCol.horizontalCenter
-                                text: stickerImage.status === Image.Loading ? I18n.t("Đang tải…", "Loading…")
-                                      : stickerImage.status === Image.Error ? I18n.t("Không tải được", "Couldn't load")
-                                      : I18n.t("Sticker", "Sticker")
+                        active: stickerImage.status !== Image.Ready
+                        sourceComponent: Rectangle {
+                            id: stickerPlaceholder
+                            objectName: "stickerPlaceholder"
+                            radius: 12
+                            color: Theme.mediaPlaceholder
+                            Column {
+                                id: stickerFallbackCol
+                                anchors.centerIn: stickerPlaceholder
+                                spacing: 6
+                                ZIcon { anchors.horizontalCenter: stickerFallbackCol.horizontalCenter; name: "sticker"; size: 32; color: ThemeManager.secondaryTextColor }
+                                ZHint {
+                                    anchors.horizontalCenter: stickerFallbackCol.horizontalCenter
+                                    text: stickerImage.status === Image.Loading ? I18n.t("Đang tải…", "Loading…")
+                                          : stickerImage.status === Image.Error ? I18n.t("Không tải được", "Couldn't load")
+                                          : I18n.t("Sticker", "Sticker")
+                                }
                             }
                         }
                     }
@@ -571,22 +540,13 @@ MessageRowItem {
                                 visible: active
                                 Layout.alignment: msgRow.authorRight ? Qt.AlignRight : Qt.AlignLeft
                                 Layout.bottomMargin: 4
-                                sourceComponent: Rectangle {
-                                    id: urgencyBadge
+                                sourceComponent: ZPill {
                                     objectName: "urgencyLabel"
-                                    readonly property int urgency: rowExtra.urgency
-                                    implicitWidth: urgencyText.implicitWidth + 12
                                     implicitHeight: 18
-                                    radius: 9
-                                    color: urgencyBadge.urgency === 2 ? Theme.badgeRed : Theme.warningColor
-                                    ZText {
-                                        id: urgencyText
-                                        anchors.centerIn: urgencyBadge
-                                        text: urgencyBadge.urgency === 2 ? I18n.t("Khẩn cấp", "Urgent") : I18n.t("Quan trọng", "Important")
-                                        font.pixelSize: Theme.fontCaption
-                                        font.weight: Font.DemiBold
-                                        color: urgencyBadge.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
-                                    }
+                                    sidePadding: 6
+                                    color: rowExtra.urgency === 2 ? Theme.badgeRed : Theme.warningColor
+                                    textColor: rowExtra.urgency === 2 ? Theme.textOnColor : Theme.textOnWarning
+                                    text: rowExtra.urgency === 2 ? I18n.t("Khẩn cấp", "Urgent") : I18n.t("Quan trọng", "Important")
                                 }
                             }
                         }

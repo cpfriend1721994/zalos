@@ -191,8 +191,6 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(QVariant source READ source WRITE setSource NOTIFY changed FINAL)
     Q_PROPERTY(QVariantList fallbackStickers READ fallbackStickers WRITE setFallbackStickers NOTIFY changed FINAL)
     Q_PROPERTY(QString animatedUrl READ animatedUrl NOTIFY changed FINAL)
-    Q_PROPERTY(bool hasReminderEvent READ hasReminderEvent NOTIFY changed FINAL)
-    Q_PROPERTY(QString reminderEventId READ reminderEventId NOTIFY changed FINAL)
     Q_PROPERTY(int urgency READ urgency NOTIFY changed FINAL)
     Q_PROPERTY(qreal mediaWidth READ mediaWidth NOTIFY changed FINAL)
     Q_PROPERTY(qreal mediaHeight READ mediaHeight NOTIFY changed FINAL)
@@ -202,8 +200,6 @@ class MessageExtraView : public QObject {
     Q_PROPERTY(QVariantList stickerViews READ stickerViews NOTIFY changed FINAL)
     Q_PROPERTY(int stickerCount READ stickerCount NOTIFY changed FINAL)
     Q_PROPERTY(QString desc READ desc NOTIFY changed FINAL)
-    Q_PROPERTY(int waveCount READ waveCount NOTIFY changed FINAL)
-    Q_PROPERTY(int waveNameCount READ waveNameCount NOTIFY changed FINAL)
     Q_PROPERTY(QString sharedMsgId READ sharedMsgId NOTIFY changed FINAL)
     Q_PROPERTY(QString sharedConvId READ sharedConvId NOTIFY changed FINAL)
     Q_PROPERTY(QString sharedConvName READ sharedConvName NOTIFY changed FINAL)
@@ -246,8 +242,6 @@ public:
     QVariantList fallbackStickers() const { return m_fallbackStickers; }
     void setFallbackStickers(const QVariantList& value);
     QString animatedUrl() const { return m_animatedUrl; }
-    bool hasReminderEvent() const { return m_hasReminderEvent; }
-    QString reminderEventId() const { return m_reminderEventId; }
     int urgency() const { return m_urgency; }
     qreal mediaWidth() const { return m_mediaWidth; }
     qreal mediaHeight() const { return m_mediaHeight; }
@@ -286,8 +280,6 @@ public:
     QString pollTextEn() const { return m_map.value(QStringLiteral("pollTextEn")).toString(); }
     bool pollAnonActor() const { return m_map.value(QStringLiteral("pollAnonActor")).toBool(); }
     int folderFiles() const { return m_map.value(QStringLiteral("folderFiles"), -1).toInt(); }
-    int waveCount() const { return static_cast<int>(m_waveIds.size()); }
-    int waveNameCount() const { return static_cast<int>(m_waveNames.size()); }
     QString sharedMsgId() const { return m_sharedMsgId; }
     QString sharedConvId() const { return m_sharedConvId; }
     QString sharedConvName() const { return m_sharedConvName; }
@@ -306,8 +298,6 @@ private:
     QVariant m_source;
     QVariantList m_fallbackStickers;
     QString m_animatedUrl;
-    bool m_hasReminderEvent{false};
-    QString m_reminderEventId;
     int m_urgency{0};
     qreal m_mediaWidth{0.0};
     qreal m_mediaHeight{0.0};

@@ -28,6 +28,7 @@ public:
     void setPlain(const QString& text, const QFont& font, int maxLines = 0);
     void setRich(const QString& html, const QFont& font, const QColor& linkColor = QColor());
     void setLineSpacingRatio(qreal ratio);
+    void setCentered(bool centered);
     void clear();
 
     bool isEmpty() const { return m_text.isEmpty(); }
@@ -39,6 +40,7 @@ public:
     bool usesDocumentForTesting() const { return m_document != nullptr; }
     QString anchorAt(const QPointF& position) const;
     void paint(QSGNode* parent, QQuickWindow* window, const QPointF& position, const QColor& color, const QColor& linkColor) const;
+    void paintUnderline(QSGNode* parent, QQuickWindow* window, const QPointF& position, const QColor& color) const;
 
 private:
     struct LinkSpan {
@@ -70,6 +72,7 @@ private:
     int m_lineCount{0};
     bool m_unwrapped{false};
     bool m_rich{false};
+    bool m_centered{false};
 };
 
 }
