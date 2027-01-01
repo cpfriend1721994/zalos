@@ -58,6 +58,7 @@ constexpr LabelRow kCommands[] = {
     {"edit.cut", "Cắt", "Cut"},
     {"edit.copy", "Sao chép", "Copy"},
     {"edit.paste", "Dán", "Paste"},
+    {"edit.pastePlain", "Dán không định dạng", "Paste as plain text"},
     {"edit.selectAll", "Chọn tất cả", "Select all"},
 };
 
@@ -93,7 +94,7 @@ QHash<QString, QStringList> ShortcutMap::defaults() {
         {"chat.find", {"Ctrl+F"}},
         {"composer.replyPrevious", {"Ctrl+Up"}},
         {"composer.replyNext", {"Ctrl+Down"}},
-        {"composer.voice", {"Ctrl+Shift+V"}},
+        {"composer.voice", {"Ctrl+Shift+R"}},
         {"call.startVoice", {"Ctrl+Alt+C"}},
         {"call.startVideo", {"Ctrl+Alt+V"}},
         {"call.answer", {"Ctrl+Alt+A"}},
@@ -116,6 +117,7 @@ QHash<QString, QStringList> ShortcutMap::defaults() {
         {"edit.cut", {"Ctrl+X"}},
         {"edit.copy", {"Ctrl+C"}},
         {"edit.paste", {"Ctrl+V"}},
+        {"edit.pastePlain", {"Ctrl+Shift+V"}},
         {"edit.selectAll", {"Ctrl+A"}},
     };
 }

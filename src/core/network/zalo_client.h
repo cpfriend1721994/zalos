@@ -443,7 +443,8 @@ public:
 
     QString groupDescription(const QString& groupId) const { return m_groupDescs.value(groupId); }
 
-    Q_INVOKABLE bool pasteClipboardToDraft();
+    bool pasteClipboardToDraft();
+    Q_INVOKABLE bool pasteToComposer(bool keepFormatting);
     Q_INVOKABLE QVariantList takePendingDraftAttachments();
     Q_INVOKABLE void parkDraftAttachments(const QString& convId, const QVariantList& rows);
     Q_INVOKABLE QVariantList takeParkedAttachments(const QString& convId);

@@ -383,8 +383,8 @@ Rectangle {
                             }
                             const action = ZaloClient.composer.actionForKey(event.key, event.modifiers);
                             if (action === "") return;
-                            if (action === "paste") {
-                                if (ZaloClient.pasteClipboardToDraft()) event.accepted = true;
+                            if (action === "paste" || action === "paste_plain") {
+                                event.accepted = ZaloClient.pasteToComposer(action === "paste");
                                 return;
                             }
                             if (action === "page_up") composer.listPageRequested(-1);

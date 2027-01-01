@@ -1,12 +1,15 @@
 #include "views/edit_menu_model.h"
 
 #include "network/zalo_client.h"
+#include "platform/language.h"
 #include "platform/shortcut_map.h"
 
 #include <QMetaMethod>
 #include <QMetaProperty>
 
 namespace Zalos::Core::Views {
+
+using Platform::L;
 
 namespace {
 
@@ -68,6 +71,8 @@ void EditMenuModel::refreshSoon() {
 void EditMenuModel::run(const char* action) {
     if (!m_target) return;
     m_target->forceActiveFocus();
+    const bool plain = qstrcmp(action, "pastePlain") == 0;
+    if (m_formattingEnabled && (plain || qstrcmp(action, "paste") == 0) && m_client->pasteToComposer(!plain)) return;
     if (qstrcmp(action, "delete") == 0) {
         QMetaObject::invokeMethod(m_target, "remove", Q_ARG(int, m_target->property("selectionStart").toInt()),
                                   Q_ARG(int, m_target->property("selectionEnd").toInt()));
@@ -96,6 +101,7 @@ void EditMenuModel::fill(MenuRows& rows) {
         addEdit(rows, "copy", "Sao chép", "Copy", selected);
     }
     addEdit(rows, "paste", "Dán", "Paste", editable);
+    if (m_formattingEnabled) addEdit(rows, "pastePlain", "Dán không định dạng", "Paste as plain text", editable);
     addEdit(rows, "delete", "Xóa", "Delete", editable && selected);
     if (m_formattingEnabled && editable) {
         rows.divider("editFormatDivider");

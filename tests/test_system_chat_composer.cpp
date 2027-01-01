@@ -5,16 +5,22 @@
 #include "core/views/chat_composer_views.h"
 #include "core/views/chat_suggest_controller.h"
 #include "core/views/composer_tool_model.h"
+#include "core/views/edit_menu_model.h"
 #include "core/platform/icon_image_provider.h"
 #include "core/network/link_opener.h"
 #include "core/network/voice_dictation.h"
 #include "core/media/voice_recorder.h"
 #include "core/network/zalo_session.h"
+#include <QElapsedTimer>
 #include <QTemporaryDir>
 #include "test_support_loopback.h"
 #include "core/models/mention_tracker.h"
+#include <QClipboard>
+#include <QMimeData>
 #include <QTextDocument>
 #include "core/models/emoji_catalog.h"
+#include "core/models/html_paste.h"
+#include "core/models/message_splitter.h"
 #include "core/models/rich_composer.h"
 #include "core/platform/theme_manager.h"
 #include "core/network/zalo_api_client.h"
@@ -27,6 +33,23 @@
 #include "core/views/media_views.h"
 #include <QImageReader>
 #include <QRandomGenerator>
+
+static void copyToClipboard(const QString& html, const QString& text) {
+    auto* mime = new QMimeData;
+    if (!html.isEmpty()) mime->setHtml(html);
+    mime->setText(text);
+    QGuiApplication::clipboard()->setMimeData(mime);
+}
+
+static QStringList styledPieces(const RichComposer& composer, const QString& text) {
+    QStringList out;
+    for (const QVariant& v : composer.styles()) {
+        const QVariantMap m = v.toMap();
+        out << QStringLiteral("%1:%2").arg(m.value(QStringLiteral("st")).toString(),
+                                            text.mid(m.value(QStringLiteral("start")).toInt(), m.value(QStringLiteral("len")).toInt()));
+    }
+    return out;
+}
 
 class MentionRosterStub : public QObject {
     Q_OBJECT
@@ -648,7 +671,9 @@ private slots:
         const Qt::KeyboardModifiers ctrl = Qt::ControlModifier;
         const Qt::KeyboardModifiers ctrlShift = Qt::ControlModifier | Qt::ShiftModifier;
         QCOMPARE(action(Qt::Key_V, ctrl), QStringLiteral("paste"));
-        QCOMPARE(action(Qt::Key_V, ctrlShift), QStringLiteral("paste"));
+        QCOMPARE(action(Qt::Key_V, ctrlShift), QStringLiteral("paste_plain"));
+        QCOMPARE(action(Qt::Key_Insert, Qt::ShiftModifier), QStringLiteral("paste"));
+        QCOMPARE(action(Qt::Key_Insert, Qt::ShiftModifier | Qt::KeypadModifier), QStringLiteral("paste"));
         QCOMPARE(action(Qt::Key_B, ctrl), QStringLiteral("b"));
         QCOMPARE(action(Qt::Key_I, ctrl), QStringLiteral("i"));
         QCOMPARE(action(Qt::Key_U, ctrlShift), QStringLiteral("u"));
@@ -661,7 +686,7 @@ private slots:
         QCOMPARE(action(Qt::Key_PageDown, Qt::NoModifier), QStringLiteral("page_down"));
         for (const auto& [key, modifiers] : QList<std::pair<int, Qt::KeyboardModifiers>>{
                  {Qt::Key_X, ctrl}, {Qt::Key_N, ctrl}, {Qt::Key_A, ctrl}, {Qt::Key_B, Qt::NoModifier}, {Qt::Key_Z, Qt::ShiftModifier},
-                 {Qt::Key_V, Qt::AltModifier}, {Qt::Key_PageUp, Qt::ShiftModifier}, {Qt::Key_PageDown, ctrl},
+                 {Qt::Key_V, Qt::AltModifier}, {Qt::Key_V, ctrl | Qt::AltModifier}, {Qt::Key_Insert, Qt::NoModifier}, {Qt::Key_Insert, ctrl}, {Qt::Key_PageUp, Qt::ShiftModifier}, {Qt::Key_PageDown, ctrl},
                  {Qt::Key_PageUp, Qt::KeypadModifier}, {Qt::Key_Return, ctrl}, {Qt::Key_Escape, Qt::NoModifier}}) {
             QVERIFY2(action(key, modifiers).isEmpty(), qPrintable(QStringLiteral("key %1").arg(key)));
         }
@@ -699,6 +724,268 @@ private slots:
         QVERIFY(edit->setProperty("text", QString()));
         QVERIFY(!composer.perform(QStringLiteral("b"), 0, 0));
         QVERIFY(composer.perform(QStringLiteral("clear"), 0, 0));
+    }
+
+    void testComposerPasteIsOneUndoStep() {
+        using Zalos::Core::Models::HtmlPaste;
+        using Zalos::Core::Models::MessageSplitter;
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nTextEdit { persistentSelection: true }", QUrl());
+        const QScopedPointer<QObject> edit(component.create());
+        QVERIFY2(edit, qPrintable(component.errorString()));
+        RichComposer composer;
+        composer.attach(edit->property("textDocument").value<QQuickTextDocument*>(), edit.data());
+        const auto text = [&edit] { return edit->property("text").toString(); };
+        const auto styles = [&] { return styledPieces(composer, text()); };
+        const auto select = [&edit](int from, int to) {
+            return QMetaObject::invokeMethod(edit.data(), "select", Q_ARG(int, from), Q_ARG(int, to));
+        };
+        const auto fill = [&](const QString& value) {
+            const bool ok = edit->setProperty("text", value);
+            composer.restoreStyles({});
+            return ok;
+        };
+        const auto paste = [&composer](const char* html) {
+            const HtmlPaste piece = HtmlPaste::fromHtml(QString::fromLatin1(html));
+            composer.paste(piece.text, piece.styles);
+        };
+
+        QVERIFY(fill(QStringLiteral("alpha @Bo omega")));
+        composer.setMentions({QVariantMap{{"uid", "u-bo"}, {"pos", 6}, {"len", 3}}});
+        QVERIFY(composer.apply(QStringLiteral("i"), 10, 15));
+        QVERIFY(edit->setProperty("cursorPosition", 6));
+        paste("<b>one</b><ul><li>two</li></ul><b>three</b> ");
+        QCOMPARE(text(), QStringLiteral("alpha one\n\ntwo\n\nthree@Bo omega"));
+        QCOMPARE(styles(), (QStringList{QStringLiteral("b:one"), QStringLiteral("lst_1:two"), QStringLiteral("b:three"), QStringLiteral("i:omega")}));
+        QCOMPARE(edit->property("cursorPosition").toInt(), 21);
+        QCOMPARE(composer.mentionsFor(text()).size(), 1);
+        QCOMPARE(composer.mentionsFor(text()).first().toMap().value("pos").toInt(), 21);
+        QVERIFY(composer.perform(QStringLiteral("undo"), 0, 0));
+        QCOMPARE(text(), QStringLiteral("alpha @Bo omega"));
+        QCOMPARE(styles(), QStringList{QStringLiteral("i:omega")});
+        QCOMPARE(composer.mentionsFor(text()).size(), 1);
+        QVERIFY(composer.perform(QStringLiteral("redo"), 0, 0));
+        QCOMPARE(styles().size(), 4);
+
+        QVERIFY(fill(QStringLiteral("keep drop keep")));
+        QVERIFY(composer.apply(QStringLiteral("u"), 0, 4));
+        QVERIFY(select(5, 9));
+        paste("<em>new</em>");
+        QCOMPARE(text(), QStringLiteral("keep new keep"));
+        QCOMPARE(styles(), (QStringList{QStringLiteral("u:keep"), QStringLiteral("i:new")}));
+        QCOMPARE(edit->property("cursorPosition").toInt(), 8);
+        QVERIFY(edit->property("selectedText").toString().isEmpty());
+        QVERIFY(composer.perform(QStringLiteral("undo"), 0, 0));
+        QCOMPARE(text(), QStringLiteral("keep drop keep"));
+        QCOMPARE(styles(), QStringList{QStringLiteral("u:keep")});
+
+        QVERIFY(fill(QStringLiteral("a\nb")));
+        composer.toggleList(QStringLiteral("lst_2"), 0, 3);
+        QVERIFY(edit->setProperty("cursorPosition", 1));
+        paste("<ul><li>x</li><li>y</li><li>z</li></ul>");
+        QCOMPARE(text(), QStringLiteral("ax\ny\nz\nb"));
+        QCOMPARE(styles(), (QStringList{QStringLiteral("lst_2:ax"), QStringLiteral("lst_1:y"), QStringLiteral("lst_1:z"), QStringLiteral("lst_2:b")}));
+        QVERIFY(composer.perform(QStringLiteral("undo"), 0, 0));
+        QCOMPARE(text(), QStringLiteral("a\nb"));
+        QCOMPARE(styles(), (QStringList{QStringLiteral("lst_2:a"), QStringLiteral("lst_2:b")}));
+
+        QVERIFY(fill(QString()));
+        paste("<ol><li>x</li><li><b>y</b></li></ol>");
+        QCOMPARE(styles(), (QStringList{QStringLiteral("lst_2:x"), QStringLiteral("b:y"), QStringLiteral("lst_2:y")}));
+        QVERIFY(composer.perform(QStringLiteral("undo"), 0, 0));
+        QVERIFY(text().isEmpty() && styles().isEmpty());
+
+        for (const int pieces : {int(HtmlPaste::kMaxStyles), 30000}) {
+            QVERIFY(fill(QString()));
+            const HtmlPaste dense = HtmlPaste::fromHtml(QStringLiteral("<b>a</b>b").repeated(pieces));
+            QCOMPARE(dense.styles.size(), pieces);
+            QElapsedTimer spent;
+            spent.start();
+            composer.paste(dense.text, dense.styles);
+            QVERIFY2(spent.elapsed() < 5000, qPrintable(QString::number(spent.elapsed())));
+            QCOMPARE(text(), dense.text);
+            QCOMPARE(styles().isEmpty(), pieces > HtmlPaste::kMaxStyles);
+        }
+
+        QVERIFY(fill(QStringLiteral("full")));
+        QSignalSpy limit(&composer, &RichComposer::limitExceeded);
+        composer.paste(QString(MessageSplitter::kMaxComposerChars, QLatin1Char('x')), {QVariantMap{{"start", 0}, {"len", 5}, {"st", "b"}}});
+        QCOMPARE(limit.count(), 1);
+        QCOMPARE(text(), QStringLiteral("full"));
+    }
+
+    void testComposerPasteKeysAndDraft() {
+        TestSupport::LoopbackApi api([](const TestSupport::LoopbackApi::Request&) { return QByteArray(); });
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        client.apiClient()->session()->setLoginInfoForTesting(api.loginInfo(QStringLiteral("u-me")));
+        QJsonObject sent;
+        client.apiClient()->session()->setApiPostObserverForTesting([&sent](const QString&, const QJsonObject& params) {
+            if (params.contains(QStringLiteral("textProperties"))) sent = params;
+        });
+        const QString a = QStringLiteral("u-paste-a");
+        const QString b = QStringLiteral("u-paste-b");
+        client.setUserForTesting(a, QStringLiteral("Fixture Paste A"), QString());
+        client.setUserForTesting(b, QStringLiteral("Fixture Paste B"), QString());
+        client.selectConversation(a, QStringLiteral("Fixture Paste A"), QString());
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1280, 800));
+        QVERIFY(window != nullptr);
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
+        input->forceActiveFocus();
+        const auto text = [&]() { return input->property("text").toString(); };
+        const auto styles = [&]() { return styledPieces(*client.composer(), text()); };
+        const auto reset = [&]() { return input->setProperty("text", QString()); };
+        const Qt::KeyboardModifiers ctrlShift = Qt::ControlModifier | Qt::ShiftModifier;
+        const QString html = QStringLiteral("<b>one</b> two<ul><li>x</li></ul>");
+        const QString plain = QStringLiteral("one two\nx");
+        const QStringList formatted{QStringLiteral("b:one"), QStringLiteral("lst_1:x")};
+        const QString dictation = client.dictation()->state();
+
+        copyToClipboard(html, plain);
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(text(), QStringLiteral("one two\n\nx"));
+        QCOMPARE(styles(), formatted);
+        QTest::keyClick(window, Qt::Key_Z, Qt::ControlModifier);
+        QVERIFY(text().isEmpty());
+        QTest::keyClick(window, Qt::Key_Insert, Qt::ShiftModifier);
+        QCOMPARE(styles(), formatted);
+
+        QVERIFY(reset());
+        QTest::keyClick(window, Qt::Key_V, ctrlShift);
+        QCOMPARE(text(), plain);
+        QVERIFY(styles().isEmpty());
+        QCOMPARE(client.dictation()->state(), dictation);
+
+        QVERIFY(reset());
+        copyToClipboard(QStringLiteral("<p style=\"color:red\">plain</p>"), QStringLiteral("plain"));
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(text(), QStringLiteral("plain"));
+        QVERIFY(styles().isEmpty());
+
+        QVERIFY(reset());
+        {
+            QInputMethodEvent compose(QStringLiteral("pre"), {});
+            QCoreApplication::sendEvent(input, &compose);
+        }
+        copyToClipboard(QStringLiteral("<b>one</b>"), QStringLiteral("one"));
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(text(), QStringLiteral("preone"));
+        QCOMPARE(input->property("preeditText").toString(), QString());
+        QCOMPARE(styles(), QStringList{QStringLiteral("b:one")});
+
+        QVERIFY(reset());
+        copyToClipboard(html, plain);
+        QTest::keyClick(window, Qt::Key_V, Qt::ControlModifier);
+        client.selectConversation(b, QStringLiteral("Fixture Paste B"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QString(), 1000);
+        QVERIFY(styles().isEmpty());
+        client.selectConversation(a, QStringLiteral("Fixture Paste A"), QString());
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QStringLiteral("one two\n\nx"), 1000);
+        QCOMPARE(styles(), formatted);
+
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(!sent.isEmpty(), 5000);
+        QCOMPARE(sent.value("message").toString(), QStringLiteral("one two\n\nx"));
+        const QJsonArray wire = QJsonDocument::fromJson(sent.value("textProperties").toString().toUtf8()).object().value("styles").toArray();
+        QCOMPARE(wire.size(), 2);
+        QCOMPARE(wire.at(0).toObject().value("st").toString(), QStringLiteral("b"));
+        QCOMPARE(wire.at(0).toObject().value("len").toInt(), 3);
+        QCOMPARE(wire.at(1).toObject().value("st").toString(), QStringLiteral("lst_1"));
+        QCOMPARE(wire.at(1).toObject().value("start").toInt(), 9);
+        QVERIFY(text().isEmpty());
+        QGuiApplication::clipboard()->clear();
+    }
+
+    void testLargePasteIsParsedInBackground() {
+        ZaloClient client;
+        ThemeManager themeMgr;
+        client.setLoggedInForTesting(true);
+        client.setMyUidForTesting(QStringLiteral("u-me"));
+        const QString a = QStringLiteral("u-large-a");
+        const QString b = QStringLiteral("u-large-b");
+        client.setUserForTesting(a, QStringLiteral("Fixture Large A"), QString());
+        client.setUserForTesting(b, QStringLiteral("Fixture Large B"), QString());
+        client.selectConversation(a, QStringLiteral("Fixture Large A"), QString());
+
+        QQmlApplicationEngine engine;
+        auto* window = openMainWindow(engine, QSize(1280, 800));
+        QVERIFY(window != nullptr);
+        QQuickItem* input = nullptr;
+        QTRY_VERIFY_WITH_TIMEOUT((input = window->findChild<QQuickItem*>(QStringLiteral("msgInput"))) != nullptr, 3000);
+        input->forceActiveFocus();
+        const auto text = [&]() { return input->property("text").toString(); };
+        const auto styles = [&]() { return styledPieces(*client.composer(), text()); };
+        const QString padding = QStringLiteral("<!--%1-->").arg(QString(qsizetype(40000), QLatin1Char('x')));
+        copyToClipboard(padding + QStringLiteral("<b>big</b> text"), QStringLiteral("big text"));
+
+        QVERIFY(client.pasteToComposer(true));
+        QVERIFY(text().isEmpty());
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QStringLiteral("big text"), 5000);
+        QCOMPARE(styles(), QStringList{QStringLiteral("b:big")});
+
+        QVERIFY(input->setProperty("text", QString()));
+        QVERIFY(client.pasteToComposer(true));
+        QVERIFY(QMetaObject::invokeMethod(input, "insert", Q_ARG(int, 0), Q_ARG(QString, QStringLiteral("z"))));
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QStringLiteral("zbig text"), 5000);
+        QVERIFY(styles().isEmpty());
+
+        QVERIFY(input->setProperty("text", QString()));
+        QVERIFY(client.pasteToComposer(true));
+        client.selectConversation(b, QStringLiteral("Fixture Large B"), QString());
+        QVERIFY(QThreadPool::globalInstance()->waitForDone(5000));
+        QTest::qWait(50);
+        QVERIFY(text().isEmpty());
+        QVERIFY(client.draftFor(a).isEmpty() && client.draftFor(b).isEmpty());
+
+        copyToClipboard(padding + QStringLiteral("only"), QStringLiteral("only"));
+        QVERIFY(client.pasteToComposer(true));
+        QTRY_COMPARE_WITH_TIMEOUT(text(), QStringLiteral("only"), 5000);
+
+        QVERIFY(input->setProperty("text", QString()));
+        copyToClipboard(QStringLiteral("<b>x</b>") + QString(Zalos::Core::Models::HtmlPaste::kMaxChars, QLatin1Char(' ')), QStringLiteral("x"));
+        QVERIFY(!client.pasteToComposer(true));
+        QGuiApplication::clipboard()->clear();
+    }
+
+    void testPlainPasteRowIsOnlyInTheComposerMenu() {
+        ZaloClient client;
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData("import QtQuick\nTextEdit {}", QUrl());
+        const std::unique_ptr<QObject> object(component.create());
+        auto* input = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY2(input != nullptr, qPrintable(component.errorString()));
+        client.composer()->attach(input->property("textDocument").value<QQuickTextDocument*>(), input);
+        const auto detach = qScopeGuard([&client] { client.composer()->attach(nullptr); });
+        Zalos::Core::Views::EditMenuModel menu;
+        menu.setTarget(input);
+        const auto rowOf = [&menu](const char* name) {
+            const int entryRole = menu.roleNames().key("entry");
+            for (int row = 0; row < menu.rowCount(); ++row)
+                if (menu.index(row).data(entryRole).value<Zalos::Core::Platform::MenuEntry>().name == QLatin1String(name)) return row;
+            return -1;
+        };
+        QVERIFY(rowOf("editMenu_paste") >= 0);
+        QCOMPARE(rowOf("editMenu_pastePlain"), -1);
+        menu.setFormattingEnabled(true);
+        QCOMPARE(rowOf("editMenu_pastePlain"), rowOf("editMenu_paste") + 1);
+        const auto entry = menu.index(rowOf("editMenu_pastePlain")).data(menu.roleNames().key("entry")).value<Zalos::Core::Platform::MenuEntry>();
+        QCOMPARE(entry.shortcut, QStringLiteral("Ctrl+Shift+V"));
+
+        copyToClipboard(QStringLiteral("<i>slant</i>"), QStringLiteral("slant"));
+        menu.trigger(rowOf("editMenu_paste"));
+        QCOMPARE(styledPieces(*client.composer(), input->property("text").toString()), QStringList{QStringLiteral("i:slant")});
+        QVERIFY(input->setProperty("text", QString()));
+        menu.trigger(rowOf("editMenu_pastePlain"));
+        QCOMPARE(input->property("text").toString(), QStringLiteral("slant"));
+        QVERIFY(client.composer()->styles().isEmpty());
+        QGuiApplication::clipboard()->clear();
     }
 
     void testEmojiKeyMovesAcrossRowsAndSections() {
@@ -1810,6 +2097,8 @@ private slots:
 
         auto* formatRow = findVisible(window->contentItem(), QStringLiteral("editMenuFormatting"));
         QVERIFY(formatRow != nullptr && formatRow->isVisible());
+        QVERIFY(findVisible(window->contentItem(), QStringLiteral("editMenu_paste")) != nullptr);
+        QVERIFY(findVisible(window->contentItem(), QStringLiteral("editMenu_pastePlain")) != nullptr);
         const QPointF rowCenter = formatRow->mapToScene(QPointF(formatRow->width() / 2, formatRow->height() / 2));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, rowCenter.toPoint());
         QObject* submenu = formatRow->findChild<QObject*>(QStringLiteral("editMenuFormatSubmenu"));

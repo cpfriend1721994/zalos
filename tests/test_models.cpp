@@ -1,9 +1,14 @@
+#include <QElapsedTimer>
 #include <QTest>
 #include <QDateTime>
+#include <QFile>
 #include <QSignalSpy>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <memory>
 #include "models/conversation_model.h"
 #include "models/selection_set.h"
@@ -14,6 +19,7 @@
 #include "base/repeat_gate.h"
 #include "base/text_fold.h"
 #include "models/encrypted_payload.h"
+#include "models/html_paste.h"
 #include "models/emoji_catalog.h"
 #include "models/cloud_items_model.h"
 #include "models/variant_row_model.h"
@@ -104,6 +110,17 @@ void loadImageRun(MessageModel& model, const QString& convId, int count)
     for (int i = 0; i < count; ++i) rows.append(runImage(i));
     model.loadConversation(convId);
     model.mergeMessages(convId, rows);
+}
+
+QStringList pasteStyles(const HtmlPaste& paste)
+{
+    QStringList out;
+    for (const QVariant& v : paste.styles) {
+        const QVariantMap m = v.toMap();
+        out << QStringLiteral("%1:%2").arg(m.value(QStringLiteral("st")).toString(),
+                                            paste.text.mid(m.value(QStringLiteral("start")).toInt(), m.value(QStringLiteral("len")).toInt()));
+    }
+    return out;
 }
 
 QString headRows(const MessageModel& model)
@@ -4059,6 +4076,180 @@ private slots:
         msgs.loadConversation(QStringLiteral("g-prefix"));
         QCOMPARE(msgs.rowData(1).quoteSenderId, QStringLiteral("u-explicit"));
         QCOMPARE(msgs.rowData(2).quoteSenderId, QStringLiteral("u-peer"));
+    }
+
+    void testHtmlPasteInlineStyles_data() {
+        QTest::addColumn<QString>("html");
+        QTest::addColumn<QString>("text");
+        QTest::addColumn<QStringList>("styles");
+        const auto row = [](const char* name, const QString& html, const QString& text, const QStringList& styles) {
+            QTest::newRow(name) << html << text << styles;
+        };
+        row("tags", QStringLiteral("<b>one</b> <em>two</em> <u>three</u> <del>four</del>"), QStringLiteral("one two three four"),
+            {QStringLiteral("b:one"), QStringLiteral("i:two"), QStringLiteral("u:three"), QStringLiteral("s:four")});
+        row("css", QStringLiteral("<span style=\"font-weight:700;font-style:italic\">one</span>"
+                                  "<span style='text-decoration:underline line-through'> two</span>"),
+            QStringLiteral("one two"), {QStringLiteral("b:one"), QStringLiteral("i:one"), QStringLiteral("s: two"), QStringLiteral("u: two")});
+        row("nested", QStringLiteral("<strong>one <i>two</i></strong>"), QStringLiteral("one two"),
+            {QStringLiteral("b:one two"), QStringLiteral("i:two")});
+        row("docs wrapper", QStringLiteral("<meta charset='utf-8'><b style=\"font-weight:normal;\" id=\"docs-internal-guid-fixture\">"
+                                           "<p dir=\"ltr\" style=\"margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-weight:400;white-space:pre-wrap;\">plain </span>"
+                                           "<span style=\"font-weight:700;white-space:pre-wrap;\">heavy</span></p>"
+                                           "<p dir=\"ltr\" style=\"margin-top:0pt;margin-bottom:0pt;\"><span style=\"font-weight:400\">next</span></p></b>"),
+            QStringLiteral("plain heavy\nnext"), {QStringLiteral("b:heavy")});
+        row("link underline", QStringLiteral("<a href=\"https://example.invalid/\"><span style=\"text-decoration:underline\">link</span></a> <b>x</b>"),
+            QStringLiteral("link x"), {QStringLiteral("b:x")});
+        row("heading", QStringLiteral("<h2>Title</h2><p>Body</p>"), QStringLiteral("Title\n\nBody"), {QStringLiteral("b:Title")});
+        row("light heading", QStringLiteral("<h2><span style=\"font-weight:400\">Title</span></h2><p>Body</p>"), QStringLiteral("Title\n\nBody"), {});
+        row("colour size font", QStringLiteral("<span style=\"color:#ff0000;font-size:24px;font-family:Fixture\">one</span>"), QStringLiteral("one"), {});
+        row("entities", QString::fromUtf8("<b>t&ocirc;i &amp; b&#7841;n&nbsp;&lt;x&gt;</b> &unknown; a&b"), QString::fromUtf8("tôi & bạn <x> &unknown; a&b"),
+            {QString::fromUtf8("b:tôi & bạn <x>")});
+        row("whitespace", QStringLiteral("<div>\n  <b>one</b>\n  two  \n</div>\n\n<div> three </div>"), QStringLiteral("one two\nthree"), {QStringLiteral("b:one")});
+        row("hidden", QStringLiteral("<head><title>t</title><style>b{color:red}</style></head><script>x()</script><p style=\"display:none\">no</p><b>yes</b>"),
+            QStringLiteral("yes"), {QStringLiteral("b:yes")});
+        row("indent", QStringLiteral("<p style=\"margin:0 0 0 36pt\">one</p><p style=\"margin-left:1in;margin-bottom:0\">two</p>"),
+            QStringLiteral("one\ntwo"), {QStringLiteral("ind_10:one"), QStringLiteral("ind_20:two")});
+        row("quote", QStringLiteral("<blockquote>said</blockquote>"), QStringLiteral("said"), {QStringLiteral("ind_10:said")});
+    }
+
+    void testHtmlPasteInlineStyles() {
+        QFETCH(QString, html);
+        QFETCH(QString, text);
+        QFETCH(QStringList, styles);
+        const HtmlPaste paste = HtmlPaste::fromHtml(html);
+        QCOMPARE(paste.text, text);
+        QCOMPARE(pasteStyles(paste), styles);
+    }
+
+    void testHtmlPasteLists() {
+        const HtmlPaste simple = HtmlPaste::fromHtml(QStringLiteral(
+            "<p>Intro:</p>\n<ul>\n<li><p>one</p></li>\n<li><strong>two</strong> more</li>\n</ul>\n<ol><li>a</li><li>b</li></ol>"));
+        QCOMPARE(simple.text, QStringLiteral("Intro:\n\none\ntwo more\na\nb"));
+        QCOMPARE(pasteStyles(simple), (QStringList{QStringLiteral("lst_1:one"), QStringLiteral("b:two"), QStringLiteral("lst_1:two more"),
+                                                   QStringLiteral("lst_2:a"), QStringLiteral("lst_2:b")}));
+
+        const HtmlPaste nested = HtmlPaste::fromHtml(QStringLiteral(
+            "<ol><li>first<ul><li>detail</li></ul></li><li>second</li></ol><p>end</p><ol><li>again</li></ol>"));
+        QCOMPARE(nested.text, QStringLiteral("1. first\n- detail\n2. second\n\nend\n\nagain"));
+        QCOMPARE(pasteStyles(nested), (QStringList{QStringLiteral("ind_10:1. first"), QStringLiteral("ind_20:- detail"),
+                                                   QStringLiteral("ind_10:2. second"), QStringLiteral("lst_2:again")}));
+
+        const HtmlPaste docs = HtmlPaste::fromHtml(QStringLiteral(
+            "<ul><li style=\"list-style-type:disc\" aria-level=\"1\">a</li><ul><li style=\"list-style-type:circle\" aria-level=\"2\">b</li></ul>"
+            "<li style=\"list-style-type:disc\">c</li></ul>"));
+        QCOMPARE(docs.text, QStringLiteral("a\n- b\nc"));
+        QCOMPARE(pasteStyles(docs), (QStringList{QStringLiteral("lst_1:a"), QStringLiteral("ind_20:- b"), QStringLiteral("lst_1:c")}));
+
+        const HtmlPaste later = HtmlPaste::fromHtml(QStringLiteral("<ol start=\"3\"><li>c<li>d</ol>"));
+        QCOMPARE(later.text, QStringLiteral("3. c\n4. d"));
+        const HtmlPaste split = HtmlPaste::fromHtml(QStringLiteral(
+            "<div><ol start=\"1\"><li>a</li></ol></div><div><ol start=\"2\"><li>b</li></ol></div>"));
+        QCOMPARE(pasteStyles(split), (QStringList{QStringLiteral("lst_2:a"), QStringLiteral("lst_2:b")}));
+        const HtmlPaste letters = HtmlPaste::fromHtml(QStringLiteral("<ol type=\"a\"><li>x</li><li>y</li></ol>"));
+        QCOMPARE(letters.text, QStringLiteral("a. x\nb. y"));
+        const HtmlPaste menu = HtmlPaste::fromHtml(QStringLiteral("<ul style=\"list-style:none\"><li>x</li><li>y</li></ul>"));
+        QCOMPARE(menu.text, QStringLiteral("x\ny"));
+        QVERIFY(menu.styles.isEmpty());
+    }
+
+    void testHtmlPasteWordMarkup() {
+        const QString html = QString::fromUtf8(
+            "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\">\r\n<head>\r\n<!--[if gte mso 9]><xml><o:x>noise</o:x></xml><![endif]-->\r\n"
+            "<style>\r\n<!-- p.MsoNormal {margin:0cm;} -->\r\n</style>\r\n</head>\r\n<body lang=VI>\r\n<!--StartFragment-->\r\n"
+            "<p class=MsoNormal><b style='mso-bidi-font-weight:normal'>Đầu\r\nmục</b><o:p></o:p></p>\r\n"
+            "<p class=MsoNormal><o:p>&nbsp;</o:p></p>\r\n"
+            "<p class=MsoListParagraphCxSpFirst style='margin-left:36.0pt;text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]>"
+            "<span style='font-family:Symbol'><span style='mso-list:Ignore'>\u00B7<span style='font:7.0pt \"Times New Roman\"'>&nbsp;&nbsp;&nbsp; </span></span></span>"
+            "<![endif]>gạch một<o:p></o:p></p>\r\n"
+            "<p class=MsoListParagraphCxSpLast style='margin-left:36.0pt;text-indent:-18.0pt;mso-list:l1 level1 lfo2'><!--[if !supportLists]-->"
+            "<span style='mso-list:Ignore'>1.<span>&nbsp;&nbsp; </span></span><!--[endif]--><i>số một</i><o:p></o:p></p>\r\n"
+            "<p class=MsoListParagraphCxSpLast style='mso-list:l1 level1 lfo2'><![if !supportLists]>"
+            "<span style='mso-list:Ignore'>2.<span>&nbsp;&nbsp; </span></span><![endif]>số hai<o:p></o:p></p>\r\n"
+            "<p class=MsoNormal style='margin-left:36.0pt'>thụt</p>\r\n<!--EndFragment-->\r\n</body>\r\n</html>");
+        const HtmlPaste paste = HtmlPaste::fromHtml(html);
+        QCOMPARE(paste.text, QString::fromUtf8("Đầu mục\n\ngạch một\nsố một\nsố hai\nthụt"));
+        QCOMPARE(pasteStyles(paste), (QStringList{QString::fromUtf8("b:Đầu mục"), QString::fromUtf8("lst_1:gạch một"), QString::fromUtf8("i:số một"),
+                                                  QString::fromUtf8("lst_2:số một"), QString::fromUtf8("lst_2:số hai"), QString::fromUtf8("ind_10:thụt")}));
+    }
+
+    void testHtmlPasteTablesCodeAndPictures() {
+        const HtmlPaste table = HtmlPaste::fromHtml(QStringLiteral(
+            "<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody>\n<tr><td><p>1</p></td><td><p>2</p></td></tr>\n<tr><td></td><td></td></tr>"
+            "<tr><td></td><td>3</td></tr></tbody></table>"));
+        QCOMPARE(table.text, QStringLiteral("A\tB\n1\t2\n\t3"));
+        QCOMPARE(pasteStyles(table), (QStringList{QStringLiteral("b:A"), QStringLiteral("b:B")}));
+
+        const HtmlPaste code = HtmlPaste::fromHtml(QStringLiteral(
+            "<p>Run <code>x</code>:</p><pre><code>\nif a:\n    <b>b</b>()\n\nend\n</code></pre><p><em>done</em></p>"));
+        QCOMPARE(code.text, QStringLiteral("Run x:\n\nif a:\n    b()\n\nend\n\ndone"));
+        QCOMPARE(pasteStyles(code), QStringList{QStringLiteral("i:done")});
+
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("secret.png"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("fixture");
+        file.close();
+        const HtmlPaste picture = HtmlPaste::fromHtml(
+            QStringLiteral("<b>before</b><img src=\"file://%1\" alt=\"alt\"><object data=\"file://%1\">in</object> after").arg(path));
+        QCOMPARE(picture.text, QStringLiteral("before after"));
+        QVERIFY(!picture.text.contains(QChar::ObjectReplacementCharacter));
+    }
+
+    void testHtmlPasteBlankLines() {
+        QCOMPARE(HtmlPaste::fromHtml(QStringLiteral("<br><div>a<br></div><div><br></div><div><br></div><div>b</div><br><br>")).text, QStringLiteral("a\n\nb"));
+        QCOMPARE(HtmlPaste::fromHtml(QStringLiteral("a<br>b<br><br>c")).text, QStringLiteral("a\nb\n\nc"));
+        QCOMPARE(HtmlPaste::fromHtml(QStringLiteral("<div><div><p>a</p></div></div>\n<section><p>b</p></section>")).text, QStringLiteral("a\n\nb"));
+        QCOMPARE(HtmlPaste::fromHtml(QStringLiteral("<div style=\"white-space:pre\"><div>a</div>\n<div>  b</div></div>")).text, QStringLiteral("a\n  b"));
+    }
+
+    void testHtmlPasteKeepsSpacesFromTextEditors() {
+        QTextDocument source;
+        QTextCursor cursor(&source);
+        QTextCharFormat bold;
+        bold.setFontWeight(QFont::Bold);
+        cursor.insertText(QStringLiteral("a  b\tc "), QTextCharFormat());
+        cursor.insertText(QStringLiteral("  d"), bold);
+        cursor.insertBlock();
+        cursor.insertBlock();
+        cursor.insertText(QStringLiteral("   e"), QTextCharFormat());
+        const HtmlPaste paste = HtmlPaste::fromHtml(source.toHtml());
+        QCOMPARE(paste.text, source.toPlainText());
+        QCOMPARE(pasteStyles(paste), QStringList{QStringLiteral("b:  d")});
+    }
+
+    void testHtmlPasteStaysFastOnWideTables() {
+        QElapsedTimer spent;
+        spent.start();
+        const HtmlPaste paste = HtmlPaste::fromHtml(QStringLiteral("<table><tr>") + QStringLiteral("<td>").repeated(200000) + QStringLiteral("<p>").repeated(300000));
+        QVERIFY(paste.text.isEmpty());
+        QVERIFY2(spent.elapsed() < 5000, qPrintable(QString::number(spent.elapsed())));
+        QVERIFY(HtmlPaste::fromHtml(QStringLiteral("<p style=\"margin-left:80px;-qt-block-indent:2147483647\">x</p>")).text == QLatin1String("x"));
+    }
+
+    void testHtmlPasteSurvivesBrokenMarkup() {
+        QCOMPARE(HtmlPaste::fromHtml(QStringLiteral("<b>one <i>two</b> three")).text, QStringLiteral("one two three"));
+        QCOMPARE(HtmlPaste::fromHtml(QStringLiteral("</p></b>1 < 2 <b>x")).text, QStringLiteral("1 < 2 x"));
+        QCOMPARE(HtmlPaste::fromHtml(QStringLiteral("<p class=it's>a</p> b")).text, QStringLiteral("a\n\nb"));
+        for (const char* html : {"", "<", "<b", "</", "<!--", "<!", "<b style=\"", "&", "&#;", "&#xD800;", "&#x110000;", "<style>", "<li>", "<td>",
+                                 "<ol start=\"999999999999\"><li value=\"-5\">", "<span style=\"mso-list:Ignore\">", "<p style=\"mso-list:level\">"}) {
+            const HtmlPaste paste = HtmlPaste::fromHtml(QString::fromLatin1(html));
+            QVERIFY2(paste.styles.isEmpty() && paste.text.size() <= qsizetype(qstrlen(html)), html);
+        }
+        const HtmlPaste deep = HtmlPaste::fromHtml(QStringLiteral("<div><b>").repeated(20000) + QStringLiteral("x") + QStringLiteral("</b></div>").repeated(20000));
+        QCOMPARE(deep.text, QStringLiteral("x"));
+        QVERIFY(HtmlPaste::fromHtml(QString(HtmlPaste::kMaxChars + 1, QLatin1Char('a'))).text.isEmpty());
+
+        const QString seed = QStringLiteral("<ul><li style='mso-list:l0 level2'><b>a</b>&nbsp;<table><tr><td>x</ul><pre>\n q</pre></p><ol><li>z");
+        for (qsizetype cut = 0; cut <= seed.size(); ++cut) {
+            const HtmlPaste paste = HtmlPaste::fromHtml(seed.first(cut) + seed.sliced(cut / 2));
+            for (const QVariant& v : paste.styles) {
+                const QVariantMap m = v.toMap();
+                const int start = m.value(QStringLiteral("start")).toInt();
+                const int len = m.value(QStringLiteral("len")).toInt();
+                QVERIFY(start >= 0 && len > 0 && start + len <= paste.text.size());
+            }
+        }
     }
 };
 

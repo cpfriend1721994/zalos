@@ -12,9 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Resize the Chat List:** drag the edge between the chat list and the chat to make the list wider or narrower; Contacts uses the same width. Zalos remembers it, and a double click on the edge brings back the automatic width.
+- **Paste With Formatting:** Ctrl+V in the message box now keeps bold, italic, underline, strikethrough, lists and indents when you paste from Word, Google Docs, web pages or AI chats; colours, fonts and pictures in the text are left out. Ctrl+Shift+V, or "Dán không định dạng" in the right-click menu, pastes plain text.
 
 ### Changed
 
+- **New Shortcut for Recording:** "Ghi âm" is now Ctrl+Shift+R, because Ctrl+Shift+V pastes plain text.
 - **Follows "Reduce Animations":** when animations are turned off in your system settings, Zalos no longer slides, fades or shimmers either, and the mouse wheel scrolls without gliding.
 - **Interface Scale Starts at 75%:** the interface scale slider now runs from 75% to 150% in 5% steps (with 75% matching the previous 85% size and every step shifted uniformly by +10%, milestones 75% / 100% / 125% / 150%).
 - **Clearer, Better-Balanced Text:** Zalos uses its built-in hinted Noto Sans unless you choose another font in Settings (never mixed with a copy installed on your computer), following your desktop's smoothing and hinting settings cleanly at every scale. Instead of ten text sizes there are seven, each with Vietnamese-safe minimums and gentler heading growth: a 13 px tier for chat previews, filter tabs, search boxes, menus, buttons, dropdowns, Settings tabs and rows, segmented choices, Info Panel section headers and compact detail rows, alongside more compact 16 px / 14 px Settings headers. Small UI controls (tabs, buttons, dropdowns, menus, checkboxes, chips, Settings rows, Info Panel quick-action captions) and read chat titles use medium weight so smaller Vietnamese text stays crisp without looking thin, while 11 px is reserved strictly for bold badges and counts. Wrapped messages have extra breathing room between lines, group sender names, group member lists and reply quotes share distinct readable colours that also match initial avatars, sender prefixes in the chat list keep their accent blue tint, and timestamps and shortcuts sit in a softer third shade.

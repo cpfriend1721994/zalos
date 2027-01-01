@@ -51,6 +51,8 @@ public:
 
     bool insertMention(const QString& uid, const QString& name, int start, int end);
     void replaceRange(int start, int end, const QString& text);
+    void paste(const QString& text, const QVariantList& styles = {});
+    int revision() const;
     void setMentions(const QVariantList& mentions);
     void clearMentions();
     QVariantList mentionsFor(const QString& text) const;
@@ -80,6 +82,7 @@ private:
 
     QTextDocument* document() const { return m_document.data(); }
     void addStyles(const QVariantList& styles);
+    void insertStyled(int start, int end, const QString& text, const QVariantList& styles);
     void onContentsChange(int position, int removed, int added);
     void repaintMentions();
     void trackMentions(int position, int removed, int added);

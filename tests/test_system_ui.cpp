@@ -2048,7 +2048,7 @@ Window {
         QVERIFY(map.keys("app.quit").isEmpty());
         QVERIFY(map.keys("made.up").isEmpty());
         QCOMPARE(map.keys("edit.copy"), QStringList({"Ctrl+C"}));
-        QCOMPARE(map.keys("composer.voice"), QStringList({"Ctrl+Shift+V"}));
+        QCOMPARE(map.keys("composer.voice"), QStringList({"Ctrl+Shift+R"}));
         QCOMPARE(map.keys("composer.replyPrevious"), QStringList({"Ctrl+Up"}));
         QCOMPARE(map.keys("composer.replyNext"), QStringList({"Ctrl+Down"}));
         QCOMPARE(map.keys("app.shortcuts"), QStringList({"Ctrl+/"}));
@@ -3646,7 +3646,7 @@ Window {
         QTemporaryDir config;
         ShortcutMap map;
         map.load(config.path());
-        QCOMPARE(map.primaryText(QStringLiteral("composer.voice")), QStringLiteral("Ctrl+Shift+V"));
+        QCOMPARE(map.primaryText(QStringLiteral("composer.voice")), QStringLiteral("Ctrl+Shift+R"));
         QCOMPARE(map.primaryText(QStringLiteral("unknown")), QString());
         QVERIFY(map.keys(QStringLiteral("unknown")).isEmpty());
     }

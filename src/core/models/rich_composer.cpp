@@ -1,5 +1,6 @@
 #include "rich_composer.h"
 
+#include "html_paste.h"
 #include "message_splitter.h"
 
 #include <QColor>
@@ -9,6 +10,7 @@
 #include <QHash>
 #include <QInputMethod>
 #include <QInputMethodEvent>
+#include <QKeyEvent>
 #include <QQuickTextDocument>
 #include <QSet>
 #include <QTextBlock>
@@ -61,6 +63,13 @@ int blockIndent(const QTextBlock& b) {
     return qBound(0, b.blockFormat().indent(), kMaxIndentLevel);
 }
 
+void clearBlockStyle(const QTextBlock& b) {
+    if (QTextList* l = b.textList()) l->remove(b);
+    QTextBlockFormat bf = b.blockFormat();
+    bf.setIndent(0);
+    QTextCursor(b).setBlockFormat(bf);
+}
+
 QStringList keysOf(const QTextCharFormat& f) {
     QStringList keys;
     if (f.fontWeight() >= QFont::Bold) keys << QStringLiteral("b");
@@ -104,6 +113,7 @@ void forEachPiece(QTextDocument* doc, int start, int end,
     for (QTextBlock b = doc->findBlock(start); b.isValid() && b.position() < end; b = b.next()) {
         for (auto it = b.begin(); !it.atEnd(); ++it) {
             const QTextFragment frag = it.fragment();
+            if (frag.position() >= end) return;
             const int from = qMax(start, frag.position());
             const int to = qMin(end, frag.position() + frag.length());
             if (from < to) fn(from, to, frag.charFormat());
@@ -261,6 +271,64 @@ void RichComposer::replaceRange(int start, int end, const QString& text) {
     c.endEditBlock();
 }
 
+int RichComposer::revision() const {
+    return m_document ? m_document->revision() : -1;
+}
+
+void RichComposer::paste(const QString& text, const QVariantList& styles) {
+    QTextDocument* doc = document();
+    if (!doc || text.isEmpty()) return;
+    flushPreedit();
+    const int before = plainLength();
+    const int start = m_item ? qBound(0, m_item->property("selectionStart").toInt(), before) : before;
+    const int end = m_item ? qBound(start, m_item->property("selectionEnd").toInt(), before) : before;
+    if (before - (end - start) + text.size() > MessageSplitter::kMaxComposerChars) {
+        emit limitExceeded();
+        return;
+    }
+    if (styles.isEmpty() || styles.size() > HtmlPaste::kMaxStyles) replaceRange(start, end, text);
+    else insertStyled(start, end, text, styles);
+    const int cursor = plainLength() - (before - end);
+    if (m_item) m_item->setProperty("cursorPosition", cursor);
+    refresh(cursor, cursor);
+}
+
+void RichComposer::insertStyled(int start, int end, const QString& text, const QVariantList& styles) {
+    const auto isBlockStyle = [](const QVariantMap& style) {
+        const QString st = style.value(QStringLiteral("st")).toString();
+        return st.startsWith(QLatin1String("lst_")) || st.startsWith(QLatin1String("ind_"));
+    };
+    const bool hasBlockStyles = std::any_of(styles.cbegin(), styles.cend(), [&isBlockStyle](const QVariant& v) { return isBlockStyle(v.toMap()); });
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    const qsizetype last = lines.size() - 1;
+    QTextCursor c(document());
+    c.beginEditBlock();
+    c.setPosition(start);
+    c.setPosition(end, QTextCursor::KeepAnchor);
+    c.removeSelectedText();
+    const bool headShared = !c.atBlockStart();
+    const bool tailShared = !c.atBlockEnd();
+    const QTextBlockFormat host = c.blockFormat();
+    for (qsizetype i = 0; i <= last; ++i) {
+        if (i > 0) c.insertBlock(!hasBlockStyles || (tailShared && i == last) ? host : QTextBlockFormat(), QTextCharFormat());
+        if (!lines.at(i).isEmpty()) c.insertText(lines.at(i), QTextCharFormat());
+    }
+    if (hasBlockStyles && !headShared && (last > 0 || !tailShared)) clearBlockStyle(document()->findBlock(start));
+    const int headEnd = int(lines.constFirst().size());
+    const int tailStart = int(text.size() - lines.constLast().size());
+    QVariantList placed;
+    placed.reserve(styles.size());
+    for (const QVariant& v : styles) {
+        QVariantMap style = v.toMap();
+        const int at = style.value(QStringLiteral("start")).toInt();
+        if (isBlockStyle(style) && ((headShared && at <= headEnd) || (tailShared && at >= tailStart))) continue;
+        style.insert(QStringLiteral("start"), start + at);
+        placed.append(style);
+    }
+    addStyles(placed);
+    c.endEditBlock();
+}
+
 void RichComposer::setMentions(const QVariantList& mentions) {
     if (!m_document) {
         m_pendingMentions = mentions;
@@ -394,10 +462,13 @@ QString RichComposer::actionForKey(int key, int modifiers) const {
         if (key == Qt::Key_PageUp) return QStringLiteral("page_up");
         if (key == Qt::Key_PageDown) return QStringLiteral("page_down");
     }
-    if ((modifiers & Qt::ControlModifier) == 0) return {};
     const bool shift = (modifiers & Qt::ShiftModifier) != 0;
+    const bool others = (modifiers & (Qt::AltModifier | Qt::MetaModifier)) != 0;
+    if ((modifiers & Qt::ControlModifier) == 0) return key == Qt::Key_Insert && shift && !others ? QStringLiteral("paste") : QString();
     switch (key) {
-    case Qt::Key_V: return QStringLiteral("paste");
+    case Qt::Key_V:
+        if (others) return {};
+        return shift ? QStringLiteral("paste_plain") : QStringLiteral("paste");
     case Qt::Key_B: return QStringLiteral("b");
     case Qt::Key_I: return QStringLiteral("i");
     case Qt::Key_U: return QStringLiteral("u");
@@ -410,6 +481,13 @@ QString RichComposer::actionForKey(int key, int modifiers) const {
 }
 
 bool RichComposer::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_item && event && event->type() == QEvent::ShortcutOverride) {
+        const auto* key = static_cast<QKeyEvent*>(event);
+        if (actionForKey(key->key(), key->modifiers().toInt()) == QLatin1String("paste_plain")) {
+            event->accept();
+            return true;
+        }
+    }
     if (!m_inFilter && watched == m_item && event && event->type() == QEvent::InputMethod) {
         auto* imEv = static_cast<QInputMethodEvent*>(event);
         const QString commit = imEv->commitString();
@@ -514,13 +592,7 @@ void RichComposer::toggleList(const QString& st, int start, int end) {
     const bool remove = listKey(blocks.first()) == st;
     QTextCursor c(doc);
     c.beginEditBlock();
-    for (const QTextBlock& b : blocks) {
-        if (QTextList* l = b.textList()) l->remove(b);
-        QTextCursor bc(b);
-        QTextBlockFormat bf = b.blockFormat();
-        bf.setIndent(0);
-        bc.setBlockFormat(bf);
-    }
+    for (const QTextBlock& b : blocks) clearBlockStyle(b);
     if (!remove) {
         QTextCursor first(blocks.first());
         QTextListFormat lf;
@@ -565,13 +637,7 @@ void RichComposer::clearFormatting(int start, int end) {
     c.setPosition(start);
     c.setPosition(end, QTextCursor::KeepAnchor);
     c.setCharFormat(QTextCharFormat());
-    for (QTextBlock b = doc->findBlock(start); b.isValid() && b.position() <= end; b = b.next()) {
-        if (QTextList* l = b.textList()) l->remove(b);
-        QTextCursor bc(b);
-        QTextBlockFormat bf = b.blockFormat();
-        bf.setIndent(0);
-        bc.setBlockFormat(bf);
-    }
+    for (QTextBlock b = doc->findBlock(start); b.isValid() && b.position() <= end; b = b.next()) clearBlockStyle(b);
     c.endEditBlock();
     refresh(start, start);
 }

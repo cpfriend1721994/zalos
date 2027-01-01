@@ -11,6 +11,9 @@
 #include "call/call_bridge.h"
 #include "fs/file_utils.h"
 #include "media/media_utils.h"
+#include "models/html_paste.h"
+#include "models/rich_composer.h"
+#include "base/background_job.h"
 #include "base/text_fold.h"
 #include "base/file_name_policy.h"
 #include "base/folder_message.h"
@@ -392,6 +395,34 @@ bool ZaloClient::pasteClipboardToDraft() {
         }
     }
     return false;
+}
+
+bool ZaloClient::pasteToComposer(bool keepFormatting) {
+    if (pasteClipboardToDraft()) return true;
+    const QClipboard* clip = QGuiApplication::clipboard();
+    const QMimeData* mime = clip ? clip->mimeData() : nullptr;
+    if (!mime) return !keepFormatting;
+    if (!keepFormatting) {
+        m_composer->paste(mime->text());
+        return true;
+    }
+    if (!mime->hasHtml()) return false;
+    const QString html = mime->html();
+    if (html.size() > Models::HtmlPaste::kMaxChars) return false;
+    if (html.size() <= Models::HtmlPaste::kInlineChars) {
+        const Models::HtmlPaste paste = Models::HtmlPaste::fromHtml(html);
+        if (paste.styles.isEmpty()) return false;
+        m_composer->paste(paste.text, paste.styles);
+        return true;
+    }
+    runInBackground<Models::HtmlPaste>(
+        this, [html] { return Models::HtmlPaste::fromHtml(html); },
+        [this, plain = mime->text(), convId = m_currentConvId, revision = m_composer->revision()](const Models::HtmlPaste& paste) {
+            if (m_currentConvId != convId) return;
+            if (paste.styles.isEmpty() || m_composer->revision() != revision) m_composer->paste(plain.isEmpty() ? paste.text : plain);
+            else m_composer->paste(paste.text, paste.styles);
+        });
+    return true;
 }
 
 void ZaloClient::pinMessage(const QString& msgId) {
