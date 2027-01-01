@@ -100,6 +100,18 @@ bool writeFixture(const QString& path, const QByteArray& bytes) {
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
 }
 
+qint64 totalChanges(ZaloOfflineStore& store) {
+    Db::Query q(store.databaseForTesting());
+    return q.exec(QStringLiteral("SELECT total_changes();")) && q.next() ? q.int64At(0) : -1;
+}
+
+QString storedColumn(ZaloOfflineStore& store, const QString& id, const QString& column) {
+    Db::Query q(store.databaseForTesting());
+    if (!q.prepare(QStringLiteral("SELECT quote(%1) FROM messages WHERE id = :id;").arg(column))) return {};
+    q.bindValue(QStringLiteral(":id"), id);
+    return q.exec() && q.next() ? q.textAt(0) : QString();
+}
+
 class PhotoArchiveFixture {
 public:
     explicit PhotoArchiveFixture(ZaloClient& client) : m_archive(client.mediaArchive()) {
@@ -4561,9 +4573,275 @@ private slots:
         const auto after = store.saveStats();
         QCOMPARE(after.inserted - base.inserted, 2);
         QCOMPARE(after.updated - base.updated, 1);
+        QCOMPARE(after.unchanged - base.unchanged, 1);
         QCOMPARE(after.deduped - base.deduped, 1);
         QCOMPARE(after.failed - base.failed, 0);
         store.clearCache();
+    }
+
+    void offlineResaveOfIdenticalRowsWritesNothing() {
+        QTemporaryDir tmp;
+        ZaloOfflineStore store(tmp.filePath(QStringLiteral("resave.db")));
+        QVERIFY(store.isDatabaseOpen());
+        const QString conv = QStringLiteral("g-resave");
+        constexpr int kRows = 50;
+        constexpr qint64 kTs = 1700000000000LL;
+        auto itemAt = [](int i) {
+            MessageItem m;
+            m.id = QString::number(7000 + i);
+            m.cliMsgId = QStringLiteral("cli-resave-%1").arg(i);
+            m.senderId = QStringLiteral("u-peer-%1").arg(i % 3);
+            m.senderName = QStringLiteral("Fixture %1").arg(i % 3);
+            m.text = QStringLiteral("fixtureresave body %1").arg(i);
+            m.timeStr = QStringLiteral("10:00");
+            m.ts = kTs + i;
+            m.isMine = i % 2 == 0;
+            m.setMessageType(MessageType::Text);
+            if (i % 5 == 1) {
+                m.setMessageType(MessageType::Image);
+                m.setMediaUrl(QStringLiteral("https://example.test/thumb-%1.jpg").arg(i));
+                m.setHref(QStringLiteral("https://example.test/full-%1.jpg").arg(i));
+                m.setFileSize(1024 + i);
+            }
+            if (i % 5 == 2) {
+                m.setQuoteMsgId(QStringLiteral("6999"));
+                m.setQuoteSender(QStringLiteral("Fixture quoted"));
+                m.setQuoteText(QStringLiteral("fixture quote"));
+            }
+            if (i % 5 == 3) {
+                m.setStatus(QStringLiteral("seen"));
+                m.setSeenUids({QStringLiteral("u-1"), QStringLiteral("u-2")});
+                m.reaction = QString::fromUtf8("❤️ 2");
+            }
+            if (i % 5 == 4) {
+                m.isRecalled = true;
+                m.text = QStringLiteral("Recalled");
+                m.senderAvatar = QStringLiteral("");
+            }
+            return m;
+        };
+        auto rawAt = [](int i) {
+            if (i % 7 == 0) return QJsonObject();
+            QJsonObject raw{{"msgId", QString::number(7000 + i)}, {"msgType", "webchat"},
+                            {"content", QStringLiteral("fixture payload %1").arg(i)}, {"actionId", 9007199254740993LL + i}};
+            if (i % 6 == 0) raw.insert(QStringLiteral("ttl"), 60000);
+            return raw;
+        };
+        for (int i = 0; i < kRows; ++i) QVERIFY(store.saveMessage(conv, itemAt(i), rawAt(i), true));
+        Db::Query legacy(store.databaseForTesting());
+        QVERIFY(legacy.prepare(QStringLiteral("UPDATE messages SET raw = :raw WHERE id = '7001';")));
+        legacy.bindValue(QStringLiteral(":raw"), qCompress(QJsonDocument(rawAt(1)).toJson(QJsonDocument::Compact), 6));
+        QVERIFY(legacy.exec());
+
+        const qint64 writes = totalChanges(store);
+        const auto base = store.saveStats();
+        for (int i = 0; i < kRows; ++i) QVERIFY(store.saveMessage(conv, itemAt(i), rawAt(i), true));
+        QCOMPARE(totalChanges(store) - writes, qint64(0));
+        const auto after = store.saveStats();
+        QCOMPARE(after.inserted - base.inserted, 0);
+        QCOMPARE(after.updated - base.updated, kRows);
+        QCOMPARE(after.unchanged - base.unchanged, kRows);
+        QCOMPARE(after.failed - base.failed, 0);
+        QCOMPARE(store.rawMessage(QStringLiteral("7001")), rawAt(1));
+        QCOMPARE(store.searchMessages(QStringLiteral("fixtureresave"), conv).size(), 40);
+
+        QJsonObject nearby = rawAt(1);
+        nearby.insert(QStringLiteral("actionId"), 9007199254740993LL);
+        QVERIFY(store.saveMessage(conv, itemAt(1), nearby, true));
+        QVERIFY(totalChanges(store) > writes);
+        QCOMPARE(store.rawMessage(QStringLiteral("7001")).value("actionId").toInteger(), 9007199254740993LL);
+
+        Db::Query text(store.databaseForTesting());
+        QVERIFY(text.prepare(QStringLiteral("UPDATE messages SET raw = :raw WHERE id = '7002';")));
+        text.bindValue(QStringLiteral(":raw"), QString::fromUtf8(QJsonDocument(rawAt(2)).toJson(QJsonDocument::Compact)));
+        QVERIFY(text.exec());
+        QVERIFY(store.saveMessage(conv, itemAt(2), rawAt(2), true));
+        QCOMPARE(storedColumn(store, QStringLiteral("7002"), QStringLiteral("typeof(raw)")), QStringLiteral("'blob'"));
+        QCOMPARE(store.rawMessage(QStringLiteral("7002")), rawAt(2));
+
+        QVERIFY(store.databaseForTesting().exec(QStringLiteral(
+            "INSERT INTO messages (id, conv_id, sender_id, cli_msg_id, text) "
+            "VALUES ('7999', 'g-resave', 'u-peer-0', 'cli-resave-3', 'fixture duplicate');")));
+        const auto beforeDuplicate = store.saveStats();
+        QVERIFY(store.saveMessage(conv, itemAt(3), rawAt(3), true));
+        QCOMPARE(store.saveStats().deduped - beforeDuplicate.deduped, 1);
+        QCOMPARE(store.saveStats().unchanged - beforeDuplicate.unchanged, 1);
+        QVERIFY(store.existingMessageIds({QStringLiteral("7999")}).isEmpty());
+    }
+
+    void offlineResaveWritesEveryChangedColumn() {
+        struct Save {
+            QString conv{QStringLiteral("c-columns")};
+            MessageItem item;
+            QJsonObject raw;
+            bool group{false};
+        };
+        struct Change {
+            QString column;
+            std::function<void(Save&)> apply;
+        };
+        const QList<Change> changes{
+            {QStringLiteral("conv_id"), [](Save& s) { s.conv = QStringLiteral("c-columns-2"); }},
+            {QStringLiteral("sender_name"), [](Save& s) { s.item.senderName = QStringLiteral("Fixture B"); }},
+            {QStringLiteral("text"), [](Save& s) { s.item.text = QStringLiteral("fixture edited"); }},
+            {QStringLiteral("time_str"), [](Save& s) { s.item.timeStr = QStringLiteral("10:01"); }},
+            {QStringLiteral("is_mine"), [](Save& s) { s.item.isMine = true; }},
+            {QStringLiteral("is_e2ee"), [](Save& s) { s.item.isE2EE = true; }},
+            {QStringLiteral("reaction"), [](Save& s) { s.item.reaction = QStringLiteral("x 2"); }},
+            {QStringLiteral("message_type"), [](Save& s) { s.item.setMessageType(MessageType::File); }},
+            {QStringLiteral("media_url"), [](Save& s) { s.item.setMediaUrl(QStringLiteral("https://example.test/b.jpg")); }},
+            {QStringLiteral("ts"), [](Save& s) { s.item.ts += 1; }},
+            {QStringLiteral("sender_id"), [](Save& s) { s.item.senderId = QStringLiteral("u-other"); }},
+            {QStringLiteral("sender_avatar"), [](Save& s) { s.item.senderAvatar = QStringLiteral(""); }},
+            {QStringLiteral("status"), [](Save& s) { s.item.setStatus(QStringLiteral("seen")); }},
+            {QStringLiteral("is_recalled"), [](Save& s) { s.item.isRecalled = true; }},
+            {QStringLiteral("cli_msg_id"), [](Save& s) { s.item.cliMsgId += QStringLiteral("-b"); }},
+            {QStringLiteral("quote_msg_id"), [](Save& s) { s.item.setQuoteMsgId(QStringLiteral("2")); }},
+            {QStringLiteral("quote_sender"), [](Save& s) { s.item.setQuoteSender(QStringLiteral("Fixture C")); }},
+            {QStringLiteral("quote_text"), [](Save& s) { s.item.setQuoteText(QStringLiteral("fixture quote b")); }},
+            {QStringLiteral("is_group"), [](Save& s) { s.group = true; }},
+            {QStringLiteral("raw"), [](Save& s) { s.raw.insert(QStringLiteral("content"), QStringLiteral("fixture other")); }},
+            {QStringLiteral("href"), [](Save& s) { s.item.setHref(QStringLiteral("https://example.test/b-full.jpg")); }},
+            {QStringLiteral("file_size"), [](Save& s) { s.item.setFileSize(4096); }},
+            {QStringLiteral("expire_on"), [](Save& s) { s.raw.insert(QStringLiteral("ttl"), 90000); }},
+            {QStringLiteral("seen_uids"), [](Save& s) { s.item.setSeenUids({QStringLiteral("u-2")}); }},
+        };
+        QTemporaryDir tmp;
+        ZaloOfflineStore store(tmp.filePath(QStringLiteral("columns.db")));
+        QVERIFY(store.isDatabaseOpen());
+        QSet<QString> covered{QStringLiteral("id")};
+        for (qsizetype i = 0; i < changes.size(); ++i) {
+            const QString& column = changes.at(i).column;
+            covered.insert(column);
+            Save save;
+            save.item.id = QString::number(8000 + i);
+            save.item.cliMsgId = QStringLiteral("cli-columns-%1").arg(i);
+            save.item.senderId = QStringLiteral("u-peer");
+            save.item.senderName = QStringLiteral("Fixture A");
+            save.item.text = QStringLiteral("fixture text");
+            save.item.timeStr = QStringLiteral("10:00");
+            save.item.ts = 1700000000000LL;
+            save.item.reaction = QStringLiteral("x");
+            save.item.setMessageType(MessageType::Image);
+            save.item.setMediaUrl(QStringLiteral("https://example.test/a.jpg"));
+            save.item.setHref(QStringLiteral("https://example.test/a-full.jpg"));
+            save.item.setFileSize(2048);
+            save.item.setStatus(QStringLiteral("sent"));
+            save.item.setQuoteMsgId(QStringLiteral("1"));
+            save.item.setQuoteSender(QStringLiteral("Fixture B"));
+            save.item.setQuoteText(QStringLiteral("fixture quote"));
+            save.item.setSeenUids({QStringLiteral("u-1")});
+            save.raw = QJsonObject{{"msgId", save.item.id}, {"msgType", "chat.photo"}, {"content", "fixture"}, {"ttl", 60000}};
+            QVERIFY(store.saveMessage(save.conv, save.item, save.raw, save.group));
+            const QString before = storedColumn(store, save.item.id, column);
+            changes.at(i).apply(save);
+            const qint64 writes = totalChanges(store);
+            const auto base = store.saveStats();
+            QVERIFY(store.saveMessage(save.conv, save.item, save.raw, save.group));
+            QVERIFY2(totalChanges(store) > writes, qPrintable(column));
+            QCOMPARE(store.saveStats().unchanged, base.unchanged);
+            QVERIFY2(storedColumn(store, save.item.id, column) != before, qPrintable(column));
+            const qint64 settled = totalChanges(store);
+            QVERIFY(store.saveMessage(save.conv, save.item, save.raw, save.group));
+            QVERIFY2(totalChanges(store) == settled, qPrintable(column));
+        }
+        Db::Query info(store.databaseForTesting());
+        QVERIFY(info.exec(QStringLiteral("PRAGMA table_info(messages);")));
+        while (info.next()) QVERIFY2(covered.contains(info.textAt(1)), qPrintable(info.textAt(1)));
+    }
+
+    void offlineResaveKeepsMergeRules() {
+        QTemporaryDir tmp;
+        ZaloOfflineStore store(tmp.filePath(QStringLiteral("rules.db")));
+        QVERIFY(store.isDatabaseOpen());
+        const QString conv = QStringLiteral("c-rules");
+        constexpr qint64 kTs = 1700000000000LL;
+        auto photo = [](const QString& id, const QString& url) {
+            MessageItem m;
+            m.id = id;
+            m.cliMsgId = id + QStringLiteral("-cli");
+            m.senderId = QStringLiteral("u-peer");
+            m.text = QStringLiteral("fixturerules caption");
+            m.ts = kTs;
+            m.setMessageType(MessageType::Image);
+            m.setMediaUrl(url);
+            m.setHref(url);
+            m.setFileSize(2048);
+            return m;
+        };
+        auto rawOf = [](const MessageItem& m, qint64 ttl) {
+            QJsonObject raw{{"msgId", m.id}, {"cliMsgId", m.cliMsgId}, {"uidFrom", m.senderId}, {"msgType", "chat.photo"},
+                            {"content", QJsonObject{{"href", m.href()}}}};
+            if (ttl > 0) raw.insert(QStringLiteral("ttl"), ttl);
+            return raw;
+        };
+        auto writesOf = [&store, &conv](const MessageItem& m, const QJsonObject& raw) {
+            const qint64 before = totalChanges(store);
+            return store.saveMessage(conv, m, raw) ? totalChanges(store) - before : qint64(-1);
+        };
+
+        const MessageItem live = photo(QStringLiteral("9101"), QStringLiteral("https://example.test/live.jpg"));
+        QVERIFY(writesOf(live, rawOf(live, 0)) > 0);
+        QCOMPARE(store.searchMessages(QStringLiteral("fixturerules"), conv).size(), 1);
+        MessageItem recalled = live;
+        recalled.isRecalled = true;
+        recalled.text = QStringLiteral("Recalled");
+        recalled.setMessageType(MessageType::Text);
+        QVERIFY(writesOf(recalled, {}) > 0);
+        QVERIFY(!store.rawMessage(live.id).contains("content"));
+        QCOMPARE(store.rawMessage(live.id).value("msgId").toString(), live.id);
+        QCOMPARE(writesOf(recalled, {}), qint64(0));
+        QCOMPARE(writesOf(recalled, rawOf(live, 0)), qint64(0));
+        QCOMPARE(writesOf(live, rawOf(live, 0)), qint64(0));
+        QCOMPARE(store.searchMessages(QStringLiteral("fixturerules"), conv).size(), 0);
+        QCOMPARE(store.messageText(live.id), QStringLiteral("Recalled"));
+        QVERIFY(!store.rawMessage(live.id).contains("content"));
+
+        Db::Query unscrubbed(store.databaseForTesting());
+        QVERIFY(unscrubbed.prepare(QStringLiteral("UPDATE messages SET raw = :raw WHERE id = '9101';")));
+        unscrubbed.bindValue(QStringLiteral(":raw"), ZaloOfflineStore::encodeRaw(rawOf(live, 0)));
+        QVERIFY(unscrubbed.exec());
+        QVERIFY(writesOf(recalled, {}) > 0);
+        QVERIFY(!store.rawMessage(live.id).contains("content"));
+
+        const MessageItem timed = photo(QStringLiteral("9102"), QStringLiteral("https://example.test/timed.jpg"));
+        QVERIFY(writesOf(timed, rawOf(timed, 60000)) > 0);
+        QCOMPARE(store.nextExpiry(kTs), kTs + 60000);
+        QCOMPARE(writesOf(timed, rawOf(timed, 60000)), qint64(0));
+        QCOMPARE(writesOf(timed, {}), qint64(0));
+        QCOMPARE(store.nextExpiry(kTs), kTs + 60000);
+        QVERIFY(writesOf(timed, rawOf(timed, 90000)) > 0);
+        QCOMPARE(store.nextExpiry(kTs), kTs + 90000);
+        QCOMPARE(store.purgeExpired(kTs + 90000).size(), 1);
+
+        MessageItem own = photo(QStringLiteral("9103"), QStringLiteral("https://example.test/own.jpg"));
+        own.isMine = true;
+        own.reaction = QStringLiteral("x");
+        own.setStatus(QStringLiteral("seen"));
+        own.setSeenUids({QStringLiteral("u-1"), QStringLiteral("u-2")});
+        QVERIFY(writesOf(own, rawOf(own, 0)) > 0);
+        MessageItem older = own;
+        older.reaction.clear();
+        older.setStatus(QStringLiteral("sent"));
+        older.setSeenUids({QStringLiteral("u-2")});
+        QCOMPARE(writesOf(older, {}), qint64(0));
+        QCOMPARE(storedColumn(store, own.id, QStringLiteral("status")), QStringLiteral("'seen'"));
+        QCOMPARE(storedColumn(store, own.id, QStringLiteral("seen_uids")), QStringLiteral("'u-1,u-2'"));
+        QCOMPARE(storedColumn(store, own.id, QStringLiteral("reaction")), QStringLiteral("'x'"));
+
+        const QString rescued = QStringLiteral("https://example.test/rescued.jpg");
+        const QString fresh = QStringLiteral("https://example.test/fresh.jpg");
+        store.setArchivedLookup([rescued, fresh](const QString& url) { return url == rescued || url == fresh; });
+        const MessageItem archived = photo(QStringLiteral("9104"), rescued);
+        QVERIFY(writesOf(archived, rawOf(archived, 0)) > 0);
+        MessageItem expired = photo(QStringLiteral("9104"), QStringLiteral("https://example.test/expired.jpg"));
+        expired.setFileSize(1);
+        QCOMPARE(writesOf(expired, rawOf(expired, 0)), qint64(0));
+        QCOMPARE(store.rawMessage(archived.id), rawOf(archived, 0));
+        QCOMPARE(storedColumn(store, archived.id, QStringLiteral("href")), QLatin1Char('\'') + rescued + QLatin1Char('\''));
+        const MessageItem replaced = photo(QStringLiteral("9104"), fresh);
+        QVERIFY(writesOf(replaced, rawOf(replaced, 0)) > 0);
+        QCOMPARE(storedColumn(store, archived.id, QStringLiteral("href")), QLatin1Char('\'') + fresh + QLatin1Char('\''));
     }
 
     void syncUndoAndPollRowsAreImported() {
@@ -5336,6 +5614,25 @@ private slots:
             }
             QVERIFY2(conversationScans.isEmpty(), qPrintable(conversationScans.join(QLatin1Char('\n'))));
 
+            Db::Query lookup(db);
+            QVERIFY2(lookup.prepare(QStringLiteral("EXPLAIN QUERY PLAN ") + MediaArchive::rekeyLookupStatement()),
+                     qPrintable(lookup.lastErrorText()));
+            lookup.bindValue(QStringLiteral(":new_id"), QStringLiteral("srv-1"));
+            lookup.bindValue(QStringLiteral(":conv"), QStringLiteral("conv-1"));
+            lookup.bindValue(QStringLiteral(":cli"), QStringLiteral("cli-1"));
+            QVERIFY2(lookup.exec(), qPrintable(lookup.lastErrorText()));
+            QStringList searches;
+            while (lookup.next()) {
+                const QString step = lookup.textAt(3);
+                QVERIFY2(!step.contains(QStringLiteral("SCAN media_")), qPrintable(step));
+                if (step.contains(QStringLiteral("SEARCH media_"))) searches << step;
+            }
+            lookup.finish();
+            QCOMPARE(searches.size(), 4);
+            for (const QString& step : std::as_const(searches)) {
+                QVERIFY2(step.contains(QStringLiteral("_msg ")) || step.contains(QStringLiteral("_cli ")), qPrintable(step));
+            }
+
             Db::Query seed(db);
             QVERIFY(seed.prepare(QStringLiteral(
                 "INSERT INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path) "
@@ -5357,6 +5654,44 @@ private slots:
             while (check.next()) ids.insert(check.textAt(0), check.textAt(1));
             QCOMPARE(ids.value(QStringLiteral("h-zero")), QStringLiteral("0"));
             QCOMPARE(ids.value(QStringLiteral("h-real")), QStringLiteral("srv-2"));
+        }
+        archive.unbindAccount();
+    }
+
+    void testMediaRekeyMovesRowsOfEveryTable() {
+        using Zalos::Core::Offline::MediaArchive;
+        QTemporaryDir baseDir;
+        QTemporaryDir cacheDir;
+        MediaArchive archive;
+        archive.setBaseDirectoryForTesting(baseDir.path());
+        archive.setCacheDirectoryForTesting(cacheDir.path());
+        QVERIFY(archive.bindAccount(QStringLiteral("u-rekey-tables")));
+        {
+            auto db = Db::Database::open(archive.indexDatabasePath(), Db::OpenMode::ReadWriteCreate);
+            QVERIFY(db.isOpen());
+            for (const char* sql : {
+                     "INSERT INTO media_items (url_hash, url, msg_id, cli_msg_id, conv_id, kind, local_path) VALUES "
+                     "('i-cli', 'https://example.invalid/1', 'old', 'k-1', 'conv-1', 'photos', 'p.jpg'), "
+                     "('i-msg', 'https://example.invalid/2', 'k-2', '', 'conv-1', 'photos', 'p.jpg'), "
+                     "('i-other', 'https://example.invalid/3', 'k-5', 'k-5', 'conv-2', 'photos', 'p.jpg');",
+                     "INSERT INTO media_queue (url_hash, url, msg_id, cli_msg_id, conv_id, kind, state) VALUES "
+                     "('q-cli', 'https://example.invalid/4', 'old', 'k-3', 'conv-1', 'photos', 'failed'), "
+                     "('q-msg', 'https://example.invalid/5', 'k-4', '', 'conv-1', 'photos', 'failed');"}) {
+                QVERIFY2(db.exec(QString::fromLatin1(sql)), qPrintable(db.lastErrorText()));
+            }
+            for (int i = 1; i <= 5; ++i) {
+                archive.rekeyMessage(QStringLiteral("conv-1"), QStringLiteral("k-%1").arg(i), QStringLiteral("srv-%1").arg(i));
+            }
+            Db::Query check(db);
+            QVERIFY(check.exec(QStringLiteral("SELECT url_hash, msg_id FROM media_items "
+                                              "UNION ALL SELECT url_hash, msg_id FROM media_queue;")));
+            QHash<QString, QString> ids;
+            while (check.next()) ids.insert(check.textAt(0), check.textAt(1));
+            QCOMPARE(ids.value(QStringLiteral("i-cli")), QStringLiteral("srv-1"));
+            QCOMPARE(ids.value(QStringLiteral("i-msg")), QStringLiteral("srv-2"));
+            QCOMPARE(ids.value(QStringLiteral("q-cli")), QStringLiteral("srv-3"));
+            QCOMPARE(ids.value(QStringLiteral("q-msg")), QStringLiteral("srv-4"));
+            QCOMPARE(ids.value(QStringLiteral("i-other")), QStringLiteral("k-5"));
         }
         archive.unbindAccount();
     }

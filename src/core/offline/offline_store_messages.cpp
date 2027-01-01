@@ -3,8 +3,10 @@
 #include "offline_store_internal.h"
 #include "base/epoch_time.h"
 #include "base/url_policy.h"
+#include "core/base/zstd_util.h"
 
 #include <QDateTime>
+#include <QJsonDocument>
 
 #include <algorithm>
 #include <limits>
@@ -242,6 +244,93 @@ int ZaloOfflineStore::correctMessageSenders(const QHash<QString, QString>& sende
     return changed;
 }
 
+namespace {
+
+struct MergeRule {
+    const char* column;
+    const char* merged;
+};
+
+constexpr MergeRule kSaveMessageRules[] = {
+    {"conv_id", "excluded.conv_id"},
+    {"sender_name", "excluded.sender_name"},
+    {"text", "CASE WHEN messages.is_recalled = 1 THEN messages.text ELSE excluded.text END"},
+    {"time_str", "excluded.time_str"},
+    {"is_mine", "excluded.is_mine"},
+    {"is_e2ee", "excluded.is_e2ee"},
+    {"reaction", "CASE WHEN coalesce(excluded.reaction, '') <> '' THEN excluded.reaction ELSE messages.reaction END"},
+    {"message_type", "CASE WHEN messages.is_recalled = 1 THEN messages.message_type ELSE excluded.message_type END"},
+    {"media_url", "CASE WHEN messages.is_recalled = 1 THEN '' ELSE excluded.media_url END"},
+    {"ts", "excluded.ts"},
+    {"sender_id", "excluded.sender_id"},
+    {"sender_avatar", "excluded.sender_avatar"},
+    {"status", "CASE "
+               "WHEN messages.status = 'seen' THEN 'seen' "
+               "WHEN excluded.status = 'seen' THEN 'seen' "
+               "WHEN messages.status = 'delivered' THEN 'delivered' "
+               "WHEN excluded.status = 'delivered' THEN 'delivered' "
+               "WHEN messages.status = 'sent' THEN 'sent' "
+               "ELSE excluded.status END"},
+    {"is_recalled", "MAX(messages.is_recalled, excluded.is_recalled)"},
+    {"cli_msg_id", "excluded.cli_msg_id"},
+    {"quote_msg_id", "excluded.quote_msg_id"},
+    {"quote_sender", "excluded.quote_sender"},
+    {"quote_text", "excluded.quote_text"},
+    {"is_group", "excluded.is_group"},
+    {"href", "excluded.href"},
+    {"file_size", "excluded.file_size"},
+    {"expire_on", "CASE WHEN length(coalesce(excluded.raw, '')) > 0 THEN excluded.expire_on ELSE messages.expire_on END"},
+    {"seen_uids", "CASE WHEN length(coalesce(excluded.seen_uids, '')) > 0 "
+                  "THEN excluded.seen_uids ELSE messages.seen_uids END"},
+    {"raw", "COALESCE(NULLIF(excluded.raw, ''), messages.raw)"},
+};
+
+QString saveMessageSql() {
+    QStringList assignments;
+    QStringList differences;
+    for (const MergeRule& rule : kSaveMessageRules) {
+        const QString column = QString::fromLatin1(rule.column);
+        const QString merged = QString::fromLatin1(rule.merged);
+        assignments << column + QStringLiteral(" = ") + merged;
+        differences << QStringLiteral("messages.") + column + QStringLiteral(" IS NOT (") + merged + QLatin1Char(')');
+    }
+    return QStringLiteral(
+               "INSERT INTO messages (id, conv_id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
+               "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
+               "quote_text, is_group, raw, href, file_size, expire_on, seen_uids) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, "
+               "?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25) "
+               "ON CONFLICT(id) DO UPDATE SET ")
+           + assignments.join(QStringLiteral(", ")) + QStringLiteral(" WHERE ") + differences.join(QStringLiteral(" OR "))
+           + QLatin1Char(';');
+}
+
+bool holdsJson(const QByteArray& stored, const QByteArray& json) {
+    if (stored.isEmpty() || stored.at(0) == '{') return false;
+    QByteArray plain;
+    switch (ZstdUtil::decompress(stored, json.size(), &plain)) {
+    case ZstdUtil::DecompressStatus::Ok: return plain == json;
+    case ZstdUtil::DecompressStatus::TooLarge: return false;
+    case ZstdUtil::DecompressStatus::Error: break;
+    }
+    return QJsonDocument(ZaloOfflineStore::decodeRaw(stored)).toJson(QJsonDocument::Compact) == json;
+}
+
+QByteArray encodeRawOver(const QJsonObject& raw, const QVariant& stored) {
+    if (stored.typeId() != QMetaType::QByteArray) return ZaloOfflineStore::encodeRaw(raw);
+    if (raw.isEmpty()) return {};
+    const QByteArray json = QJsonDocument(raw).toJson(QJsonDocument::Compact);
+    const QByteArray bytes = stored.toByteArray();
+    return holdsJson(bytes, json) ? bytes : ZstdUtil::compressLevel3(json);
+}
+
+bool needsScrub(const QVariant& stored) {
+    if (stored.isNull()) return false;
+    const QJsonObject raw = ZaloOfflineStore::decodeRaw(stored);
+    return raw.isEmpty() || ZaloOfflineStore::recalledRaw(raw).size() != raw.size();
+}
+
+}
+
 bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageItem& item, const QJsonObject& raw,
                                    bool isGroup) {
     if (!m_db.isOpen() || item.id.isEmpty() || item.id.startsWith(QLatin1String("local-"))) return false;
@@ -278,7 +367,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         }
     }
 
-    Db::cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids, text FROM messages WHERE id = ?1;"));
+    Db::cached(m_messageExistsQuery, m_db, QStringLiteral("SELECT media_url, href, file_size, is_recalled, sender_id, seen_uids, text, raw FROM messages WHERE id = ?1;"));
     bindNullableText(*m_messageExistsQuery, 1, item.id);
     const bool found = m_messageExistsQuery->exec() && m_messageExistsQuery->next();
     Models::MessageItem stored;
@@ -286,6 +375,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     QString storedSender;
     QString storedSeenUids;
     QString storedText;
+    QVariant storedRaw;
     if (found) {
         stored.setMediaUrl(m_messageExistsQuery->textAt(0));
         stored.setHref(m_messageExistsQuery->textAt(1));
@@ -294,6 +384,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         storedSender = m_messageExistsQuery->textAt(4);
         storedSeenUids = m_messageExistsQuery->textAt(5);
         storedText = m_messageExistsQuery->textAt(6);
+        storedRaw = m_messageExistsQuery->value(7);
     }
     m_messageExistsQuery->finish();
     const bool replacePlaceholder = storedRecalled && !item.isRecalled && !storedSender.isEmpty()
@@ -317,35 +408,8 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     }
     const Models::MessageItem& out = kept ? *kept : item;
 
-    Db::cached(m_saveMessageQuery, m_db, QStringLiteral(
-        "INSERT INTO messages (id, conv_id, sender_name, text, time_str, is_mine, is_e2ee, reaction, message_type, "
-        "media_url, ts, sender_id, sender_avatar, status, is_recalled, cli_msg_id, quote_msg_id, quote_sender, "
-        "quote_text, is_group, raw, href, file_size, expire_on, seen_uids) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, "
-        "?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25) "
-        "ON CONFLICT(id) DO UPDATE SET conv_id = excluded.conv_id, sender_name = excluded.sender_name, "
-        "text = CASE WHEN messages.is_recalled = 1 THEN messages.text ELSE excluded.text END, "
-        "time_str = excluded.time_str, is_mine = excluded.is_mine, "
-        "is_e2ee = excluded.is_e2ee, reaction = CASE WHEN coalesce(excluded.reaction, '') <> '' "
-        "THEN excluded.reaction ELSE messages.reaction END, "
-        "message_type = CASE WHEN messages.is_recalled = 1 THEN messages.message_type ELSE excluded.message_type END, "
-        "media_url = CASE WHEN messages.is_recalled = 1 THEN '' ELSE excluded.media_url END, ts = excluded.ts, sender_id = excluded.sender_id, "
-        "sender_avatar = excluded.sender_avatar, "
-        "status = CASE "
-        "WHEN messages.status = 'seen' THEN 'seen' "
-        "WHEN excluded.status = 'seen' THEN 'seen' "
-        "WHEN messages.status = 'delivered' THEN 'delivered' "
-        "WHEN excluded.status = 'delivered' THEN 'delivered' "
-        "WHEN messages.status = 'sent' THEN 'sent' "
-        "ELSE excluded.status END, "
-        "is_recalled = MAX(messages.is_recalled, excluded.is_recalled), "
-        "cli_msg_id = excluded.cli_msg_id, quote_msg_id = excluded.quote_msg_id, "
-        "quote_sender = excluded.quote_sender, quote_text = excluded.quote_text, is_group = excluded.is_group, "
-        "href = excluded.href, file_size = excluded.file_size, "
-        "expire_on = CASE WHEN length(coalesce(excluded.raw, '')) > 0 THEN excluded.expire_on "
-        "ELSE messages.expire_on END, "
-        "raw = COALESCE(NULLIF(excluded.raw, ''), messages.raw), "
-        "seen_uids = CASE WHEN length(coalesce(excluded.seen_uids, '')) > 0 "
-        "THEN excluded.seen_uids ELSE messages.seen_uids END;"));
+    static const QString saveSql = saveMessageSql();
+    Db::cached(m_saveMessageQuery, m_db, saveSql);
     Db::Query& q = *m_saveMessageQuery;
     bindNullableText(q, 1, item.id);
     bindNullableText(q, 2, convId);
@@ -356,7 +420,7 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     q.bindInt64(7, item.isE2EE ? 1 : 0);
     bindNullableText(q, 8, item.reaction);
     bindNullableText(q, 9, item.messageType());
-    bindNullableText(q, 10, recalled ? QString() : out.mediaUrl());
+    bindNullableText(q, 10, recalled ? QStringLiteral("") : out.mediaUrl());
     q.bindInt64(11, item.ts);
     bindNullableText(q, 12, item.senderId);
     bindNullableText(q, 13, item.senderAvatar);
@@ -367,9 +431,9 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
     bindNullableText(q, 18, item.quoteSender());
     bindNullableText(q, 19, item.quoteText());
     q.bindInt64(20, isGroup ? 1 : 0);
-    const QByteArray encoded = kept ? QByteArray() : encodeRaw(recalled ? recalledRaw(raw) : raw);
+    const QByteArray encoded = kept ? QByteArray() : encodeRawOver(recalled ? recalledRaw(raw) : raw, storedRaw);
     bindNullableBlob(q, 21, encoded);
-    bindNullableText(q, 22, recalled ? QString() : out.href());
+    bindNullableText(q, 22, recalled ? QStringLiteral("") : out.href());
     q.bindInt64(23, recalled ? 0 : out.fileSize());
     q.bindInt64(24, expiryOf(raw, item.ts));
     QStringList seenUidsToSave;
@@ -385,10 +449,13 @@ bool ZaloOfflineStore::saveMessage(const QString& convId, const Models::MessageI
         ++m_saveStats.failed;
         return false;
     }
+    const bool wrote = q.numRowsAffected() > 0;
+    const bool scrub = recalled && existed && encoded.isEmpty() && needsScrub(storedRaw);
     if (existed) ++m_saveStats.updated;
     else ++m_saveStats.inserted;
+    if (!wrote && !scrub) ++m_saveStats.unchanged;
     const qint64 newRowid = existed ? -1 : q.lastInsertId().toLongLong();
-    if (recalled && (kept || (existed && encoded.isEmpty()))) scrubRecalled(item.id);
+    if (scrub) scrubRecalled(item.id);
     if (recalled && !item.isRecalled) {
         Models::MessageItem scrubbed = item;
         scrubbed.isRecalled = true;

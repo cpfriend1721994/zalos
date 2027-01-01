@@ -98,6 +98,7 @@ public:
     void enqueueMessage(const QString& convId, const Models::MessageItem& item);
     void rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId);
     static QStringList rekeyStatements();
+    static QString rekeyLookupStatement();
     static QString pickStatement(const QStringList& quotedKinds, int excludedCount);
     void removeForMessage(const QString& convId, const QString& msgId, const QString& cliMsgId = QString());
     bool reassignMessages(const QVector<QPair<QString, QString>>& moves);
@@ -241,6 +242,7 @@ private:
     Db::Database m_db;
     static constexpr int kRekeyStatementCount = 4;
     std::unique_ptr<Db::Query> m_rekeyQueries[kRekeyStatementCount];
+    std::unique_ptr<Db::Query> m_rekeyLookupQuery;
     std::unique_ptr<Db::Query> m_pathByHashQuery;
     std::unique_ptr<Db::Query> m_deleteByHashQuery;
     std::unique_ptr<Db::Query> m_upsertQueueQuery;

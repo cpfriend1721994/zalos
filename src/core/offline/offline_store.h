@@ -153,6 +153,7 @@ public:
     struct SaveStats {
         int inserted{0};
         int updated{0};
+        int unchanged{0};
         int deduped{0};
         int failed{0};
     };

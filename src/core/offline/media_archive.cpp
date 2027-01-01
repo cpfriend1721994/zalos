@@ -370,6 +370,7 @@ bool MediaArchive::requeueBlockedRows() {
 
 void MediaArchive::resetCachedQueries() {
     for (auto& q : m_rekeyQueries) q.reset();
+    m_rekeyLookupQuery.reset();
     m_pathByHashQuery.reset();
     m_deleteByHashQuery.reset();
     m_upsertQueueQuery.reset();
@@ -499,21 +500,40 @@ QString MediaArchive::localPathForUrl(const QString& url) const {
     return {};
 }
 
-QStringList MediaArchive::rekeyStatements() {
-    QStringList statements;
+namespace {
+
+QStringList rekeyTargets(const QString& prefix) {
+    QStringList targets;
     for (const QLatin1String table : {QLatin1String("media_items"), QLatin1String("media_queue")}) {
         for (const QLatin1String match : {QLatin1String("cli_msg_id = :cli AND cli_msg_id <> ''"),
                                           QLatin1String("msg_id = :cli")}) {
-            statements << QStringLiteral("UPDATE %1 SET msg_id = :new_id WHERE %2 AND +conv_id = :conv AND msg_id <> :new_id;")
-                              .arg(table, match);
+            targets << prefix.arg(table) + QStringLiteral(" WHERE %1 AND +conv_id = :conv AND msg_id <> :new_id").arg(match);
         }
     }
-    return statements;
+    return targets;
+}
+
+}
+
+QStringList MediaArchive::rekeyStatements() {
+    return rekeyTargets(QStringLiteral("UPDATE %1 SET msg_id = :new_id"));
+}
+
+QString MediaArchive::rekeyLookupStatement() {
+    return rekeyTargets(QStringLiteral("SELECT 1 FROM %1")).join(QStringLiteral(" UNION ALL ")) + QStringLiteral(" LIMIT 1;");
 }
 
 void MediaArchive::rekeyMessage(const QString& convId, const QString& cliMsgId, const QString& newMsgId) {
     if (!m_db.isOpen() || convId.isEmpty() || newMsgId.isEmpty()) return;
     if (cliMsgId.isEmpty() || cliMsgId == QLatin1String("0") || cliMsgId == newMsgId) return;
+    static const QString lookupSql = rekeyLookupStatement();
+    Db::Query& lookup = Db::cached(m_rekeyLookupQuery, m_db, lookupSql);
+    lookup.bindValue(QStringLiteral(":new_id"), newMsgId);
+    lookup.bindValue(QStringLiteral(":conv"), convId);
+    lookup.bindValue(QStringLiteral(":cli"), cliMsgId);
+    const bool nothingToMove = lookup.exec() && !lookup.next();
+    lookup.finish();
+    if (nothingToMove) return;
     static const QStringList statements = rekeyStatements();
     Q_ASSERT(statements.size() == kRekeyStatementCount);
     for (int i = 0; i < kRekeyStatementCount && i < statements.size(); ++i) {
