@@ -203,7 +203,7 @@ public:
                                      bool wholeConversation);
     bool dropEmptyConversation(const QString& convId);
     static QVector<SearchHit> searchMessagesAt(const QString& dbPath, const QString& query, const QString& convId, int limit,
-                                               bool ftsUsable);
+                                               bool ftsUsable, const std::atomic<bool>* stop = nullptr);
     static QVector<SearchHit> searchMessagesOn(const Db::Database& db, const QString& query, const QString& convId, int limit,
                                                bool ftsUsable);
     bool ftsReady() const { return m_ftsAvailable && m_ftsReady; }

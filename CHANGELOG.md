@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Switching Between Light and Dark Once:** changing the theme refreshed the whole window two or three times. It now happens once.
 - **Less Waiting in Profiles, Selections and Calls:** opening a profile again shows the large picture right away without asking Zalo for it, selecting messages no longer reads each of them from disk, and a call no longer checks every camera on each change.
 - **Lighter Drawing:** finding the ready-made picture of a button, bubble or icon takes much less work each time it is drawn.
+- **Search Keeps Up With Typing:** typing another letter now stops the message search for the previous text instead of letting it run to the end.
 - **Simpler Code Inside:** more of the chat info panel, contacts, the emoji panel, profiles, polls and menus now runs as native code, several lists create only the part you are looking at, and code that was no longer used is gone.
 
 ### Fixed

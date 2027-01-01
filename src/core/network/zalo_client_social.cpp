@@ -486,6 +486,7 @@ QString ZaloClient::searchHitText(const Offline::ZaloOfflineStore::SearchHit& hi
 
 void ZaloClient::requestConversationHits(const QString& query) {
     const quint64 gen = ++m_chatSearchGen;
+    m_chatSearchRunning.stop();
     const QString convId = m_currentConvId;
     if (convId.isEmpty() || query.trimmed().isEmpty()) {
         emit conversationHitsReady({});
@@ -498,10 +499,10 @@ void ZaloClient::requestConversationHits(const QString& query) {
     const QVector<Models::MessageItem> loaded = inMemory ? m_messageModel->threadOf(convId) : QVector<Models::MessageItem>();
     runInBackground<QVector<Offline::ZaloOfflineStore::SearchHit>>(
         this,
-        [path, query, convId, ftsUsable, inMemory, loaded]() {
+        [path, query, convId, ftsUsable, inMemory, loaded, stop = m_chatSearchRunning.renew()]() {
             QVector<Offline::ZaloOfflineStore::SearchHit> hits;
             QSet<QString> seen;
-            for (const auto& hit : Offline::ZaloOfflineStore::searchMessagesAt(path, query, convId, 500, ftsUsable)) {
+            for (const auto& hit : Offline::ZaloOfflineStore::searchMessagesAt(path, query, convId, 500, ftsUsable, stop.get())) {
                 if (seen.contains(hit.msgId)) continue;
                 seen.insert(hit.msgId);
                 hits.append(hit);
@@ -509,6 +510,7 @@ void ZaloClient::requestConversationHits(const QString& query) {
             if (inMemory) {
                 const QStringList terms = foldTerms(query);
                 for (const auto& m : loaded) {
+                    if (stop->load()) return hits;
                     if (m.isRecalled || m.id.isEmpty() || seen.contains(m.id)) continue;
                     if (!containsAllTerms(foldForSearch(m.text), terms)) continue;
                     seen.insert(m.id);

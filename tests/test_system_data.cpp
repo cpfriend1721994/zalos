@@ -2694,7 +2694,7 @@ private slots:
         using Zalos::Core::Models::MessageSearchModel;
         std::vector<std::function<void(QVector<MessageSearchModel::Hit>)>> pending;
         MessageSearchModel model(MessageSearchModel::Async{},
-                                 [&pending](const QString&, std::function<void(QVector<MessageSearchModel::Hit>)> done) {
+                                 [&pending](const QString&, const Zalos::Core::StopFlag&, std::function<void(QVector<MessageSearchModel::Hit>)> done) {
                                      pending.push_back(std::move(done));
                                  },
                                  nullptr, 2);
@@ -2782,6 +2782,14 @@ private slots:
         client.requestReveal("does-not-exist");
         QTRY_COMPARE(revealOutcomes.count(), 1);
         QCOMPARE(revealOutcomes.takeFirst().at(1).toInt(), 1);
+        for (const bool indexed : {true, false}) {
+            const auto search = [&client, indexed](const std::atomic<bool>& stop) {
+                return Zalos::Core::Offline::ZaloOfflineStore::searchMessagesAt(client.offlineStore()->databasePath(), QStringLiteral("fixture long thread message 12"),
+                                                          QString(), 80, indexed, &stop).size();
+            };
+            QVERIFY(search(std::atomic<bool>(false)) > 0);
+            QCOMPARE(search(std::atomic<bool>(true)), 0);
+        }
         client.messageSearch()->setQuery("fixture long thread message 12");
         client.messageSearch()->runNow();
         QVERIFY(client.messageSearch()->count() >= 1);

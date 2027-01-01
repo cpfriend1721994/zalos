@@ -307,6 +307,36 @@ private slots:
         QCOMPARE(namesOf(MessageSearchModel([](const QString&) { return QVector<MessageSearchModel::Hit>(); })), QByteArray("msgId convId convName avatar isGroup senderName text ts memberAvatars memberCount"));
     }
 
+    void testMessageSearchStopsOlderRuns() {
+        QList<Zalos::Core::StopFlag> flags;
+        QList<std::function<void(QVector<MessageSearchModel::Hit>)>> replies;
+        {
+            MessageSearchModel model(MessageSearchModel::Async{},
+                                     [&](const QString&, const Zalos::Core::StopFlag& stop, std::function<void(QVector<MessageSearchModel::Hit>)> done) {
+                                         flags.append(stop);
+                                         replies.append(std::move(done));
+                                     });
+            model.setQuery(QStringLiteral("first"));
+            QTRY_COMPARE(flags.size(), 1);
+            QVERIFY(!flags.at(0)->load());
+            model.setQuery(QStringLiteral("second"));
+            QVERIFY(flags.at(0)->load());
+            QTRY_COMPARE(flags.size(), 2);
+            QVERIFY(!flags.at(1)->load());
+            replies.at(0)({MessageSearchModel::Hit{.msgId = QStringLiteral("old")}});
+            QCOMPARE(model.rowCount(), 0);
+            replies.at(1)({MessageSearchModel::Hit{.msgId = QStringLiteral("new")}});
+            QCOMPARE(model.rowCount(), 1);
+            model.setQuery(QStringLiteral("third"));
+            QTRY_COMPARE(flags.size(), 3);
+            model.clear();
+            QVERIFY(flags.at(2)->load());
+            model.setQuery(QStringLiteral("fourth"));
+            QTRY_COMPARE(flags.size(), 4);
+        }
+        QVERIFY(flags.at(3)->load());
+    }
+
     void testRowListModelReadsAndDiffsRows() {
         using Zalos::Core::Views::LocalPeopleModel;
         LocalPeopleModel people;

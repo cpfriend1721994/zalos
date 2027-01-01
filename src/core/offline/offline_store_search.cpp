@@ -193,9 +193,12 @@ QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessages(const QStr
 }
 
 QVector<ZaloOfflineStore::SearchHit> ZaloOfflineStore::searchMessagesAt(const QString& dbPath, const QString& query,
-                                                                        const QString& convId, int limit, bool ftsUsable) {
+                                                                        const QString& convId, int limit, bool ftsUsable,
+                                                                        const std::atomic<bool>* stop) {
+    if (stop && stop->load()) return {};
     WorkerConnection conn(dbPath, false);
     if (!conn.db().isOpen()) return {};
+    conn.db().giveUpWhen(stop);
     return searchMessagesOn(conn.db(), query, convId, limit, ftsUsable);
 }
 

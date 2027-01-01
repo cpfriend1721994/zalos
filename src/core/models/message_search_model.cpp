@@ -6,7 +6,7 @@ namespace Zalos::Core::Models {
 
 MessageSearchModel::MessageSearchModel(Provider provider, QObject* parent, int minLength)
     : MessageSearchModel(Async{},
-                         [provider = std::move(provider)](const QString& query, std::function<void(QVector<Hit>)> done) {
+                         [provider = std::move(provider)](const QString& query, const StopFlag&, std::function<void(QVector<Hit>)> done) {
                              done(provider(query));
                          },
                          parent, minLength) {}
@@ -37,6 +37,7 @@ std::span<const RowColumn> MessageSearchModel::columns() const {
 void MessageSearchModel::setQuery(const QString& query) {
     m_query = query.trimmed();
     ++m_generation;
+    m_running.stop();
     if (m_query.size() < m_minLength) {
         m_debounce.stop();
         clear();
@@ -47,6 +48,7 @@ void MessageSearchModel::setQuery(const QString& query) {
 
 void MessageSearchModel::clear() {
     ++m_generation;
+    m_running.stop();
     if (m_hits.isEmpty()) return;
     beginResetModel();
     m_hits.clear();
@@ -72,7 +74,7 @@ void MessageSearchModel::run(std::function<void()> onDone) {
         if (onDone) onDone();
         return;
     }
-    m_provider(m_query, [this, generation, onDone](QVector<Hit> hits) {
+    m_provider(m_query, m_running.renew(), [this, generation, onDone](QVector<Hit> hits) {
         if (generation == m_generation) apply(std::move(hits));
         if (onDone) onDone();
     });

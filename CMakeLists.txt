@@ -178,6 +178,7 @@ set(ZALOS_COMMON_SOURCES
     src/core/platform/single_instance.cpp
     src/core/base/dynlib.h
     src/core/base/image_paint.h
+    src/core/base/stop_flag.h
     src/core/base/dynlib.cpp
     src/core/base/memory_tuning.h
     src/core/base/memory_tuning.cpp

@@ -10,6 +10,7 @@
 #include <functional>
 #include <utility>
 
+#include "base/stop_flag.h"
 #include "row_list_model.h"
 
 namespace Zalos::Core::Models {
@@ -35,7 +36,7 @@ public:
                  TextRole, TsRole, MemberAvatarsRole, MemberCountRole };
 
     using Provider = std::function<QVector<Hit>(const QString& query)>;
-    using AsyncProvider = std::function<void(const QString& query, std::function<void(QVector<Hit>)> done)>;
+    using AsyncProvider = std::function<void(const QString& query, const StopFlag& stop, std::function<void(QVector<Hit>)> done)>;
     struct Async {};
     explicit MessageSearchModel(Provider provider, QObject* parent = nullptr, int minLength = 2);
     MessageSearchModel(Async, AsyncProvider provider, QObject* parent = nullptr, int minLength = 2);
@@ -59,6 +60,7 @@ private:
     QVector<Hit> m_hits;
     QString m_query;
     QTimer m_debounce;
+    StopSource m_running;
     quint64 m_generation{0};
     int m_minLength{2};
 };

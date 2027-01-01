@@ -1157,7 +1157,7 @@ void ZaloClient::wireSearchGroupPictures() {
 void ZaloClient::wireMessageSearch() {
     m_messageSearch = new Models::MessageSearchModel(
         Models::MessageSearchModel::Async{},
-        [this](const QString& query, std::function<void(QVector<Models::MessageSearchModel::Hit>)> done) {
+        [this](const QString& query, const StopFlag& stop, std::function<void(QVector<Models::MessageSearchModel::Hit>)> done) {
             if (!cacheUsable()) {
                 done({});
                 return;
@@ -1165,7 +1165,7 @@ void ZaloClient::wireMessageSearch() {
             const QString path = m_offlineStore->databasePath();
             const bool ftsUsable = m_offlineStore->ftsReady();
             runInBackground<QVector<Offline::ZaloOfflineStore::SearchHit>>(
-                this, [path, query, ftsUsable]() { return Offline::ZaloOfflineStore::searchMessagesAt(path, query, QString(), 80, ftsUsable); },
+                this, [path, query, ftsUsable, stop]() { return Offline::ZaloOfflineStore::searchMessagesAt(path, query, QString(), 80, ftsUsable, stop.get()); },
                 [this, done](const QVector<Offline::ZaloOfflineStore::SearchHit>& found) {
                     QVector<Models::MessageSearchModel::Hit> out;
                     if (cacheUsable()) {

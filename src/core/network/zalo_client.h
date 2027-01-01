@@ -21,6 +21,7 @@ class QJSEngine;
 #include <memory>
 
 #include "base/repeat_gate.h"
+#include "base/stop_flag.h"
 #include "models/conversation_model.h"
 #include "models/message_model.h"
 #include "models/contact_model.h"
@@ -1168,6 +1169,7 @@ private:
     quint64 m_accountLoadGen{0};
     quint64 m_logoutGen{0};
     quint64 m_chatSearchGen{0};
+    StopSource m_chatSearchRunning;
     quint64 m_syncSettleEpoch{0};
     QTimer* m_userLookupTimer{nullptr};
     QTimer* m_groupLookupTimer{nullptr};
