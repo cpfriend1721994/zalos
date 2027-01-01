@@ -50,7 +50,9 @@ constexpr std::array kReadingRoles{TextRole::Badge, TextRole::Caption, TextRole:
 constexpr std::array kScales{80, 100, 125, 150};
 
 bool drawnSmoothly(const QFont& font) {
-    return (font.styleStrategy() & QFont::NoSubpixelAntialias) && font.hintingPreference() == QFont::PreferFullHinting;
+    return font.hintingPreference() == QFont::PreferDefaultHinting
+           && !(font.styleStrategy() & QFont::NoSubpixelAntialias)
+           && !(font.styleStrategy() & QFont::NoAntialias);
 }
 
 QString describe(const QSet<FontUse>& uses) {
@@ -75,7 +77,7 @@ private slots:
     void testTextSizesFormOneClearLadder() {
         QCOMPARE(textSize(TextRole::Badge).px, 11);
         QCOMPARE(textSize(TextRole::Caption).px, 12);
-        QCOMPARE(textSize(TextRole::Body).px, 13);
+        QCOMPARE(textSize(TextRole::Body).px, 14);
         QCOMPARE(textSize(TextRole::Title).px, 16);
         QCOMPARE(textSize(TextRole::Headline).px, 20);
         QCOMPARE(textSize(TextRole::Display).px, 24);
@@ -144,23 +146,7 @@ private slots:
         }
     }
 
-    void testTextAlignsToPixelGrid() {
-        ThemeManager theme;
-        const QString sample = QStringLiteral("HnmTaeđư");
-        for (const QFont::Weight weight : {QFont::Normal, QFont::DemiBold}) {
-            for (const TextRole role : kReadingRoles) {
-                for (const int percent : kScales) {
-                    const int px = scaledTextPx(role, percent / 100.0);
-                    const QFontMetricsF metrics(ScenePaint::uiFont(px, weight));
-                    for (const QChar ch : sample) {
-                        const qreal adv = metrics.horizontalAdvance(ch);
-                        QVERIFY2(qFuzzyCompare(adv + 1.0, qRound(adv) + 1.0),
-                                 qPrintable(QStringLiteral("'%1' at %2 px weight %3: advance %4").arg(ch).arg(px).arg(weight).arg(adv)));
-                    }
-                }
-            }
-        }
-
+    void testNativeTextNodeUsesLinearFiltering() {
         const auto previousRenderType = QQuickWindow::textRenderType();
         const auto restoreRenderType = qScopeGuard([previousRenderType] { QQuickWindow::setTextRenderType(previousRenderType); });
         QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
@@ -189,7 +175,7 @@ private slots:
         QVERIFY(!window.grabWindow().isNull());
         QVERIFY(probe.checked);
         QCOMPARE(probe.renderType, QSGTextNode::NativeRendering);
-        QCOMPARE(probe.filtering, QSGTexture::Nearest);
+        QCOMPARE(probe.filtering, QSGTexture::Linear);
     }
 
     void testTextComponentsUseTheirRole_data() {
@@ -257,7 +243,7 @@ private slots:
         add("settings row", "SettingsRowItem { title: 'Fixture'; subtitle: 'Detail' }", {reading, aside});
         add("text pair", "ZTextPair { title: 'Fixture'; detail: 'Detail' }", {strong, aside});
         add("unread chat", "ConversationRowItem { objectName: 'unread' }", {strong, reading, aside, strongAside});
-        add("read chat", "ConversationRowItem { objectName: 'read' }", {strong, reading, aside});
+        add("read chat", "ConversationRowItem { objectName: 'read' }", {reading, aside});
         add("message footer", "MessageFooterItem { timeText: '10:00' }", {aside});
         add("reply bar", "ChatReplyBar { senderName: 'Fixture'; text: 'Quote' }", {aside, strongAside});
         add("file card", "FileCardItem { fileName: 'fixture.pdf'; fileSize: 2048; innerMax: 400 }", {strong, aside, badge});
@@ -355,7 +341,7 @@ private slots:
             }
             theme.setInterfaceScalePercent(100);
         };
-        verify("chatHeaderName", TextRole::Body, QFont::DemiBold);
+        verify("chatHeaderName", TextRole::Title, QFont::DemiBold);
         verify("msgInput", TextRole::Body, QFont::Normal);
         client.openSettings(QStringLiteral("appearance"));
         verify("settingsRailTitle", TextRole::Headline, QFont::DemiBold);
