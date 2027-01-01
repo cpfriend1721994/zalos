@@ -92,7 +92,7 @@ Flickable {
             linkUrl: publicUrl
         }
 
-        ZCaption {
+        ZHint {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Chỉnh sửa thông tin hồ sơ kinh doanh hiện chỉ thực hiện trên Zalo điện thoại/web (Zalo chưa cho phép cập nhật hồ sơ từ máy tính).",

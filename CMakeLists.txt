@@ -796,6 +796,7 @@ set(ZALOS_APP_SOURCES
     src/core/paint/centered_flow_item.h
     src/core/paint/centered_flow_item.cpp
     src/core/platform/theme_tokens.h
+    src/core/platform/type_scale.h
     src/core/platform/theme_tokens.cpp
     src/core/platform/ui_window.h
     src/core/platform/ui_window.cpp
@@ -1058,7 +1059,6 @@ qt_add_qml_module(zalos_app
         src/qml/modals/MyDocsProfileModal.qml
         src/qml/common/ZConfirmDialog.qml
         src/qml/common/ZHint.qml
-        src/qml/common/ZCaption.qml
         src/qml/common/ZNote.qml
         src/qml/common/ZTitle.qml
         src/qml/modals/AddFriendModal.qml
@@ -1306,7 +1306,7 @@ install(FILES assets/icons/zalos.svg
     DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
 )
 
-install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-OFL.txt
+install(FILES assets/fonts/TwemojiMozilla.ttf assets/fonts/TwemojiMozilla-CC-BY-4.0.txt assets/fonts/NotoSans-VF.ttf assets/fonts/NotoSans-Medium.ttf assets/fonts/NotoSans-SemiBold.ttf assets/fonts/NotoSans-Bold.ttf assets/fonts/NotoSans-OFL.txt
     DESTINATION ${CMAKE_INSTALL_DATADIR}/zalos/fonts
 )
 
@@ -1364,7 +1364,7 @@ if(BUILD_TESTING)
     zalos_add_unit_test(test_message_translator NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network Qt6::Qml)
     zalos_add_unit_test(test_sync_v2 APP_DEFINES LIBS OpenSSL::Crypto PkgConfig::ZSTD)
 
-    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_fuzz test_spec test_scene_paint test_pool_caches)
+    foreach(zalos_test IN ITEMS test_pc_transfer test_e2e test_qr_login test_fuzz test_spec test_scene_paint test_typography test_pool_caches)
         add_executable(${zalos_test} tests/${zalos_test}.cpp)
         target_link_libraries(${zalos_test} PRIVATE zalos_test_pch)
         target_precompile_headers(${zalos_test} REUSE_FROM zalos_test_pch)
@@ -1385,6 +1385,7 @@ if(BUILD_TESTING)
     add_test(NAME test_fuzz COMMAND test_fuzz)
     add_test(NAME test_spec COMMAND test_spec)
     add_test(NAME test_scene_paint COMMAND test_scene_paint)
+    add_test(NAME test_typography COMMAND test_typography)
     add_test(NAME test_pool_caches COMMAND test_pool_caches)
     zalos_add_unit_test(test_ws_codec NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)
     zalos_add_unit_test(test_realtime_socket NO_PCH INCLUDE_DIRS tests LIBS Qt6::Network OpenSSL::Crypto)

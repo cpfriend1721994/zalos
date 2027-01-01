@@ -44,8 +44,8 @@ ZSurface {
                 font.family: glyphBox.isMentionGlyph
                              ? Theme.fontFamily
                              : (ThemeManager.emojiFontFamily !== "" ? ThemeManager.emojiFontFamily : Theme.fontFamily)
-                font.pixelSize: glyphBox.isMentionGlyph ? Theme.fontBodyLarge : Theme.fontEmojiStrike
-                font.weight: glyphBox.isMentionGlyph ? Font.Bold : Font.Normal
+                font.pixelSize: glyphBox.isMentionGlyph ? Theme.fontBody : Theme.fontEmojiStrike
+                font.weight: glyphBox.isMentionGlyph ? Font.DemiBold : Font.Normal
                 color: glyphBox.isMentionGlyph ? Theme.zaloBlue : ThemeManager.textColor
                 renderType: glyphBox.isMentionGlyph ? Text.NativeRendering : Text.QtRendering
                 scale: glyphBox.isMentionGlyph ? 1.0 : (glyphBox.width / 36)

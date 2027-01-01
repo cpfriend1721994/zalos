@@ -35,21 +35,21 @@ ColumnLayout {
     TextMetrics {
         id: headerMetrics
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontBodyLarge
+        font.pixelSize: Theme.fontBody
         font.weight: Font.DemiBold
         text: bankCardBox.headerLabel
     }
     TextMetrics {
         id: holderMetrics
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         text: bankCardBox.accHolder
     }
     TextMetrics {
         id: accNumMetrics
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSubtitle
-        font.weight: Font.Bold
+        font.pixelSize: Theme.fontTitle
+        font.weight: Font.DemiBold
         text: bankCardBox.accNum
     }
     BankQrView {
@@ -90,7 +90,7 @@ ColumnLayout {
                         id: binLbl
                         anchors.centerIn: parent
                         text: "BIN " + bankCardBox.binBank
-                        font.pixelSize: Theme.fontTiny
+                        font.pixelSize: Theme.fontBadge
                         color: ThemeManager.secondaryTextColor
                     }
                 }
@@ -117,7 +117,6 @@ ColumnLayout {
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
                 }
                 HoverHandler {
@@ -148,8 +147,8 @@ ColumnLayout {
                 ZText {
                     Layout.fillWidth: true
                     text: bankCardBox.accNum
-                    font.pixelSize: Theme.fontSubtitle
-                    font.weight: Font.Bold
+                    font.pixelSize: Theme.fontTitle
+                    font.weight: Font.DemiBold
                     color: Theme.zaloBlueTonalText
                     elide: Text.ElideRight
                 }

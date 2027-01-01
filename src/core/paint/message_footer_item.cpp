@@ -16,7 +16,7 @@ constexpr int kFooterSpacing = 6;
 constexpr int kMaxSeenDiscs = 4;
 
 QFont footerFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(12, 9));
+    return ScenePaint::textFont(TextRole::Caption);
 }
 
 }

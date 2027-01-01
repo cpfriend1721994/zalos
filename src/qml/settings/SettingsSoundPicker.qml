@@ -62,10 +62,11 @@ Rectangle {
             spacing: Theme.dp6
 
             ZComboBox {
-                measureLabels: false
+                id: soundBox
                 chromeMinimumWidth: Theme.dp(120)
+                Layout.minimumWidth: Theme.dp(120)
                 Layout.preferredWidth: soundPicker.wideRow
-                                       ? Math.min(Theme.dp(230), Math.max(Theme.dp(150), soundPicker.width * 0.42))
+                                       ? Math.min(Math.max(Theme.dp(260), soundBox.implicitWidth), soundPicker.width * 0.55)
                                        : Math.max(Theme.dp(120), Math.min(soundLayout.width - Theme.dp(76), Theme.dp(320)))
                 Layout.preferredHeight: Math.max(Theme.dp34, implicitHeight)
                 model: soundPicker.options

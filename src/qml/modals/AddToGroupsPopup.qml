@@ -11,7 +11,7 @@ ZDialog {
     width: Math.min(ZOverlay.overlay.width - 32, 380)
     height: Math.min(ZOverlay.overlay.height - 40, 520)
     title: I18n.t("Thêm %1 vào nhóm", "Add %1 to groups").arg(root.displayName)
-    titlePixelSize: Theme.fontSubtitle
+    titlePixelSize: Theme.fontTitle
     showClose: false
     cornerRadius: 12
     padding: 16

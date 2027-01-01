@@ -46,7 +46,7 @@ ColumnLayout {
                   ? I18n.t("Thu gọn", "Collapse")
                   : I18n.t("Xem thêm (+%1)", "Show all (+%1)").arg(mutualGroupsBox.totalCount - mutualGroupsBox.collapsedRows)
             font.weight: Font.DemiBold
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             color: Theme.zaloBlue
             MouseArea {
                 anchors.fill: parent
@@ -98,7 +98,7 @@ ColumnLayout {
             memberCount: mutGrpRow.groupMemberCount
             memberAvatars: ZaloClient.groupComposite(mutGrpRow.groupId, mutGrpRow.groupMemberCount)
             title: mutGrpRow.groupName !== "" ? mutGrpRow.groupName : mutGrpRow.groupId
-            titlePixelSize: Theme.fontSmall
+            titlePixelSize: Theme.fontCaption
             onClicked: {
                 ZaloClient.ui.showUserProfileModal = false;
                 ZaloClient.selectConversation(mutGrpRow.groupId, mutGrpRow.groupName, mutGrpRow.groupAvatar);

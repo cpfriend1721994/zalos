@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Follows "Reduce Animations":** when animations are turned off in your system settings, Zalos no longer slides, fades or shimmers either, and the mouse wheel scrolls without gliding.
+- **Clearer, More Even Text:** Zalos used ten text sizes, many only one pixel apart. There are now six, each with its own job: messages, the message box, names, menus, buttons and settings share one comfortable reading size, times and hints are a little smaller, and titles stand out. Names in the chat list are slightly bolder than the message below them, and unread chats bolder still.
 - **Sent GIFs Are Cleaned Up:** GIFs you send from the GIF search were kept on your computer forever. They now follow the same size and age limits as temporary videos, and Settings → "Bộ nhớ tạm" counts and clears them under "Video và GIF tạm".
 
 ### Optimized
@@ -38,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Group Calls Without a Name:** the call screen now shows "Group call" when Zalos is in English, and a group call that can't start is no longer shown as a one-to-one call.
 - **Incoming Group Calls Stay in the Chat:** the "Incoming group call" line could go missing when the connection dropped and came back at that moment. And when Zalos can't join a group call, it now asks you to answer on your phone instead of saying group calls aren't supported on Linux.
 - **Old Backups Can Be Restored:** a Zalos backup (`.zbak`) made by a version that didn't save reactions yet was refused. It can now be restored. Drawings in a Zalo PC backup are no longer read as voice messages when the backup gives their type only as a number.
+- **Bold Text Is Bold Again:** if your desktop font had its own style, such as "Ubuntu Medium", every text in Zalos was drawn in that one style: chats looked too heavy, and names and titles were not bold. On computers without Noto Sans, medium and semi-bold text also looked like normal text. Zalos now takes only the font family from your choice or your desktop, sets the size and weight itself, and comes with the missing Noto Sans weights.
+- **Even Letter Spacing:** with some desktop font settings, such as "medium" hinting in KDE, the gaps between letters were uneven. Zalos now places letters precisely whatever the desktop setting is.
+- **Long Sound Names Are Shown in Full:** the sound lists in Settings → "Thông báo" are now wide enough for their longest name.
 - **My Documents in Narrow Windows:** the button that opens the documents view in the "My Documents" chat no longer disappears when the window is narrow.
 - **Right Words for Empty Contact Lists:** empty lists of official accounts, strangers and deleted accounts no longer say that you have no friends yet.
 

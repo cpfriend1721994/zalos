@@ -49,7 +49,7 @@ ColumnLayout {
         textFormat: card.href !== "" ? Text.PlainText : Text.StyledText
         wrapMode: Text.Wrap
         maximumLineCount: 2
-        font.pixelSize: Theme.fontBodyLarge
+        font.pixelSize: Theme.fontBody
         font.weight: Font.DemiBold
     }
     ZRichText {
@@ -59,7 +59,7 @@ ColumnLayout {
         textFormat: card.href !== "" ? Text.PlainText : Text.StyledText
         wrapMode: Text.Wrap
         maximumLineCount: card.href !== "" ? 2 : 8
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: ThemeManager.secondaryTextColor
     }
     ZText {
@@ -67,7 +67,7 @@ ColumnLayout {
         Layout.fillWidth: true
         text: card.extra.linkDomain || card.href
         elide: Text.ElideRight
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: Theme.linkColor
     }
     TapHandler {

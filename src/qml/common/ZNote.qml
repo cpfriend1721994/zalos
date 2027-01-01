@@ -8,6 +8,6 @@ Text {
     wrapMode: Text.WordWrap
     textFormat: Text.PlainText
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.fontSmall
+    font.pixelSize: Theme.fontCaption
     color: ThemeManager.secondaryTextColor
 }

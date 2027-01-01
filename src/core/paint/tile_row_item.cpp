@@ -48,11 +48,11 @@ constexpr int kPlayMark = 22;
 constexpr int kPlayArrow = 12;
 
 QFont detailFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(11, 8));
+    return ScenePaint::textFont(TextRole::Caption);
 }
 
 QFont tinyFont(QFont::Weight weight = QFont::Normal) {
-    return ScenePaint::uiFont(ScenePaint::fontPx(10, 8), weight);
+    return ScenePaint::textFont(TextRole::Badge, weight);
 }
 
 QSizeF square(int px) {
@@ -65,7 +65,7 @@ QSizeF square(int px) {
 TileRowItem::TileRowItem(QQuickItem* parent) : PressableItem(parent) {}
 
 QFont TileRowItem::headlineFont() const {
-    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10), m_card || !m_seen ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::textFont(TextRole::Body, m_card || !m_seen ? QFont::DemiBold : QFont::Normal);
 }
 
 QString TileRowItem::tileIcon() const {

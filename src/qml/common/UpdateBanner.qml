@@ -52,7 +52,7 @@ Rectangle {
                     font.weight: Font.DemiBold
                 }
 
-                ZCaption {
+                ZHint {
                     visible: text !== ""
                     Layout.fillWidth: true
                     text: notice.subtitle

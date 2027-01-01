@@ -104,7 +104,7 @@ MessageFooterItem {
                             ZText {
                                 anchors.centerIn: parent
                                 text: "+" + Math.max(0, groupSeenBox.uidCount - 4)
-                                font.pixelSize: Theme.fontMicro
+                                font.pixelSize: Theme.fontBadge
                                 font.weight: Font.DemiBold
                             }
                         }
@@ -145,7 +145,7 @@ MessageFooterItem {
                         else root.cancelRequested();
                     }
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     color: root.statusColor
                 }
             }

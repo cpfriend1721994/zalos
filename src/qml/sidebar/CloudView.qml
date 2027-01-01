@@ -171,7 +171,7 @@ Rectangle {
                     width: cloudList.width
                     height: ZaloClient.cloudItems.groupedByDay ? Theme.dp28 : 0
 
-                    ZCaption {
+                    ZHint {
                         visible: ZaloClient.cloudItems.groupedByDay
                         anchors.left: daySection.left
                         anchors.verticalCenter: daySection.verticalCenter

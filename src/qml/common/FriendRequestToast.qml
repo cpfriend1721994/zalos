@@ -40,7 +40,7 @@ Rectangle {
             title: friendToast.senderName !== ""
                    ? I18n.t("%1 đã gửi lời mời kết bạn", "%1 sent you a friend request").arg(friendToast.senderName)
                    : I18n.t("Có lời mời kết bạn mới", "New friend request")
-            titlePx: Theme.fontSmall
+            titlePx: Theme.fontCaption
             detail: friendToast.requestMessage
         }
         ZButton {

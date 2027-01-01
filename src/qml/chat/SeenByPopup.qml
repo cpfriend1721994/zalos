@@ -16,7 +16,7 @@ ZDialog {
     padding: 14
     cornerRadius: 12
     contentSpacing: 10
-    titlePixelSize: Theme.fontSubtitle
+    titlePixelSize: Theme.fontTitle
     title: I18n.t("Người đã xem (%1)", "Seen by (%1)").arg(seenPopup.uids.length)
 
     ListView {

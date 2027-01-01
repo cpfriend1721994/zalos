@@ -177,7 +177,7 @@ ColumnLayout {
                 id: osmAttrText
                 anchors.centerIn: parent
                 text: "© OSM"
-                font.pixelSize: Theme.fontMicro
+                font.pixelSize: Theme.fontBadge
                 color: "#FFFFFF"
             }
         }
@@ -203,7 +203,6 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                font.pixelSize: Theme.fontBodyLarge
                 font.weight: Font.DemiBold
             }
             ZHint {

@@ -169,7 +169,7 @@ ColumnLayout {
                                         color: ThemeManager.cardBackgroundColor
                                         hoverColor: ThemeManager.inputFillHoverColor
                                         text: allReactionOption.emoji
-                                        fontPx: Theme.fontTitleLarge
+                                        fontPx: Theme.fontHeadline
                                         onClicked: { ZaloClient.settings.defaultReaction = allReactionOption.key; moreReactionPopup.close(); }
                                     }
                                 }

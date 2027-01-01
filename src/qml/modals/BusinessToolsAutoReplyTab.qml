@@ -80,7 +80,6 @@ Item {
                     ZText {
                         Layout.fillWidth: true
                         text: I18n.t("Kích hoạt quy tắc", "Enable rule")
-                        font.pixelSize: Theme.fontSmall
                         font.weight: Font.DemiBold
                     }
                     ZSwitch {
@@ -110,7 +109,6 @@ Item {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: I18n.t("%1 (Zalos chưa hỗ trợ đổi đối tượng này)", "%1 (Zalos can't change this audience yet)").arg(draft.scopeLabel)
-                        font.pixelSize: Theme.fontSmall
                     }
                 }
                 RowLayout {
@@ -229,7 +227,7 @@ Item {
                                 maximumLineCount: 3
                                 font.weight: Font.Medium
                             }
-                            ZCaption {
+                            ZHint {
                                 Layout.fillWidth: true
                                 text: ruleRow.modelData.scopeLabel + " · " + ruleRow.modelData.timeRangeLabel
                             }

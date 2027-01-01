@@ -23,7 +23,6 @@ ColumnLayout {
         Layout.maximumWidth: noteBlock.maxWidth
         text: noteBlock.bodyText
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-        font.pixelSize: Theme.fontBodyLarge
     }
 
     ZHint {

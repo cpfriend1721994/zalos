@@ -8,7 +8,7 @@ ZModal {
     cardWidth: Theme.dp(660)
     cardHeight: Theme.dp(620)
     title: I18n.t("Công cụ zBusiness", "zBusiness Tools")
-    titleSize: Theme.fontSubtitle
+    titleSize: Theme.fontTitle
     subtitle: ZaloClient.business.loading
               ? I18n.t("Đang đồng bộ dữ liệu zBusiness…", "Syncing zBusiness data…")
               : I18n.t("Hồ sơ kinh doanh, danh mục sản phẩm và tin nhắn tự động",
@@ -131,7 +131,7 @@ ZModal {
                         iconName: tabBtn.glyph
                         iconSize: 14
                         text: tabBtn.label
-                        fontPx: Theme.fontSmall
+                        fontPx: Theme.fontCaption
                         onClicked: ZaloClient.business.tab = tabBtn.key
                     }
                 }

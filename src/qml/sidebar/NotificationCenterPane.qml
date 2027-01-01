@@ -152,12 +152,11 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: I18n.t("Chưa có thông báo nào", "No notifications yet")
-                font.pixelSize: Theme.fontBody
                 color: ThemeManager.secondaryTextColor
             }
         }
 
-        ZCaption {
+        ZHint {
             objectName: "notificationCenterHint"
             Layout.fillWidth: true
             Layout.leftMargin: Theme.dp16

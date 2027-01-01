@@ -112,7 +112,7 @@ ZModal {
         searchCornerRadius: Theme.dp8
         searchFillColor: ThemeManager.hoverColor
         searchIdleBorderColor: ThemeManager.borderColor
-        searchFontPixelSize: Theme.fontSmall
+        searchFontPixelSize: Theme.fontCaption
         searchPlaceholder: I18n.t("Tìm bạn bè theo tên", "Search friends by name")
         searchPlaceholderTextColor: ThemeManager.secondaryTextColor
         model: friendRoster.shown
@@ -136,7 +136,7 @@ ZModal {
         visible: root.resultMessage !== ""
         Layout.fillWidth: true
         text: root.resultMessage
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: Theme.badgeRed
         wrapMode: Text.WordWrap
     }

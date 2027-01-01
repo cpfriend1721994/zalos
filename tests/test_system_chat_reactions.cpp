@@ -142,7 +142,7 @@ Window {
             TestSupport::waitForUiSettled(window, 200);
             auto* list = menu->property("contentItem").value<QQuickItem*>()->findChild<QQuickItem*>(QStringLiteral("reactionPeopleList"));
             QVERIFY(list != nullptr);
-            const int chatPx = Zalos::Core::Paint::ScenePaint::fontPx(14, 11);
+            const int chatPx = Zalos::Core::Paint::ScenePaint::textPx(Zalos::Core::Platform::TextRole::Body);
             const QQuickItem* tab = findVisible(window->contentItem(), QStringLiteral("reactionTab"));
             QVERIFY(tab != nullptr);
             QCOMPARE(tab->property("fontPx").toInt(), chatPx);

@@ -56,7 +56,7 @@ qreal TileItem::borderWidthNow() const {
 }
 
 QFont TileItem::textFont(bool bold) const {
-    const int pixels = m_fontPx > 0 ? m_fontPx : ScenePaint::fontPx(13, 10);
+    const int pixels = m_fontPx > 0 ? m_fontPx : ScenePaint::textPx(TextRole::Body);
     QFont font = ScenePaint::uiFont(pixels, bold ? QFont::DemiBold : QFont::Weight(m_fontWeight));
     if (!m_fontFamily.isEmpty()) font.setFamily(m_fontFamily);
     return font;

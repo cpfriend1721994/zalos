@@ -55,7 +55,7 @@ struct RowNode : QSGTransformNode {
 };
 
 QFont smallFont(QFont::Weight weight = QFont::Normal) {
-    return ScenePaint::uiFont(ScenePaint::fontPx(12, 9), weight);
+    return ScenePaint::textFont(TextRole::Caption, weight);
 }
 
 QMatrix4x4 offset(qreal x, qreal y) {
@@ -514,7 +514,7 @@ void MessageRowItem::frame() {
 }
 
 void MessageRowItem::prepareText() {
-    const int bodyPx = !m_data.isRecalled && m_data.jumboEmojiSize > 0 ? m_data.jumboEmojiSize : ScenePaint::fontPx(14, 11);
+    const int bodyPx = !m_data.isRecalled && m_data.jumboEmojiSize > 0 ? m_data.jumboEmojiSize : ScenePaint::textPx(TextRole::Body);
     QFont font = ScenePaint::uiFont(bodyPx);
     font.setItalic(m_data.isRecalled);
     if (!drawsText()) {

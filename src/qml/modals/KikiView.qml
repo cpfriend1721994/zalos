@@ -48,7 +48,7 @@ Rectangle {
                     Layout.minimumWidth: 0
                     text: I18n.t("Trợ lý Kiki", "Kiki Assistant")
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSubtitle
+                    font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }
             }

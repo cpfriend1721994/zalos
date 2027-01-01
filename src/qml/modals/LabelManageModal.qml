@@ -126,7 +126,7 @@ ZModal {
                     text: labelRow.modelData.text
                     elide: Text.ElideRight
                 }
-                ZCaption {
+                ZHint {
                     text: I18n.t("%1 hội thoại", "%1 chats").arg(labelRow.modelData.count)
                 }
                 IconAction {
@@ -233,7 +233,7 @@ ZModal {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: root.error
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: Theme.badgeRed
     }
 }

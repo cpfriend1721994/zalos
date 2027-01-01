@@ -52,7 +52,7 @@ Rectangle {
             onEnabledChanged: if (enabled) forceActiveFocus()
             placeholderText: I18n.t("Mã khóa", "Passcode")
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSubtitle
+            font.pixelSize: Theme.fontTitle
             onAccepted: root.submit()
         }
         ZText {
@@ -65,7 +65,7 @@ Rectangle {
                     + ZaloClient.appLock.retryAfterSeconds + I18n.t(" giây", " seconds")
                   : (root.failed ? I18n.t("Mã khóa không đúng", "Wrong passcode") : "")
             color: Theme.badgeRed
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
         }
         ZButton {
             Layout.fillWidth: true

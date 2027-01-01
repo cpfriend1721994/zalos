@@ -71,7 +71,7 @@ Loader {
                         iconSize: 20
                         iconColor: cat.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
                         text: cat.label
-                        fontPx: Theme.fontBodyLarge
+                        fontPx: Theme.fontBody
                         boldWhenSelected: true
                         selected: cat.current
                         selectedTextColor: Theme.zaloBlue
@@ -93,8 +93,8 @@ Loader {
                             count: cat.people
                             visible: cat.people > 0 && cat.alert
                             size: 20
-                            fontPixelSize: Theme.fontSmall
-                            fontWeight: Font.Bold
+                            fontPixelSize: Theme.fontCaption
+                            fontWeight: Font.DemiBold
                         }
                     }
                 }
@@ -122,7 +122,7 @@ Loader {
                     leftInset: Theme.dp10
                     rightInset: Theme.dp10 + (chipItem.alert ? chipBadge.width + Theme.dp6 : 0)
                     text: chipItem.chip
-                    fontPx: Theme.fontSmall
+                    fontPx: Theme.fontCaption
                     color: ThemeManager.hoverColor
                     selected: chipItem.current
                     selectedColor: Theme.zaloBlue
@@ -137,7 +137,7 @@ Loader {
                         count: chipItem.people
                         visible: chipItem.alert
                         sidePadding: 4
-                        fontWeight: Font.Bold
+                        fontWeight: Font.DemiBold
                     }
                 }
             }

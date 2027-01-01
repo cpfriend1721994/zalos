@@ -53,15 +53,15 @@ constexpr int kContactAvatar = 48;
 constexpr int kContactCopy = 14;
 
 QFont titleFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(14, 11), QFont::DemiBold);
+    return ScenePaint::textFont(TextRole::Body, QFont::DemiBold);
 }
 
 QFont noteFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(12, 9));
+    return ScenePaint::textFont(TextRole::Caption);
 }
 
 QFont speedFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(11, 8), QFont::DemiBold);
+    return ScenePaint::textFont(TextRole::Caption, QFont::DemiBold);
 }
 
 qreal middleOf(const QRectF& area, qreal height) {
@@ -363,7 +363,7 @@ void FileCardItem::paintFront(QSGNode* parent, qreal dpr) const {
         ScenePaint::addIcon(parent, window(), QStringLiteral("folder"), Qt::white, QRectF(ScenePaint::centered(icon, glyph), glyph), dpr);
     } else {
         const QString kind = (m_extension.isEmpty() ? QStringLiteral("file") : m_extension).toUpper().left(4);
-        ScenePaint::addCenteredText(parent, window(), ScenePaint::TextLine(kind, ScenePaint::uiFont(ScenePaint::fontPx(10, 8), QFont::DemiBold), size.width() - ScenePaint::dp(4)),
+        ScenePaint::addCenteredText(parent, window(), ScenePaint::TextLine(kind, ScenePaint::textFont(TextRole::Badge, QFont::DemiBold), size.width() - ScenePaint::dp(4)),
                   icon, Qt::white);
     }
     const qreal left = size.width() + ScenePaint::dp(kFileGap);
@@ -565,7 +565,7 @@ void ContactCardItem::paintFront(QSGNode* parent, qreal dpr) const {
     const QString line = !m_phone.isEmpty() ? m_phone : (m_official ? QStringLiteral("Official Account") : L("Danh thiếp Zalo", "Zalo contact card"));
     const qreal noteRight = (m_phone.isEmpty() ? width() : copyIcon().x()) - ScenePaint::dp(6);
     const ScenePaint::TextLine note(line, noteFont(), qMax(0.0, noteRight - left));
-    const ScenePaint::TextLine title(m_name, ScenePaint::uiFont(ScenePaint::fontPx(15, 11), QFont::DemiBold), qMax(0.0, edge - left));
+    const ScenePaint::TextLine title(m_name, ScenePaint::textFont(TextRole::Title, QFont::DemiBold), qMax(0.0, edge - left));
     ScenePaint::addText(parent, window(), note, QPointF(left, bottom - note.height()), soft);
     ScenePaint::addText(parent, window(), title, QPointF(left, bottom - note.height() - ScenePaint::dp(2) - title.height()), ink);
     if (!m_phone.isEmpty()) ScenePaint::addIcon(parent, window(), QStringLiteral("copy"), soft, copyIcon(), dpr);

@@ -113,7 +113,7 @@ void EmojiRowItem::itemChange(ItemChange change, const ItemChangeData& value) {
 
 void EmojiRowItem::paintHeader(QSGNode* parent) const {
     if (m_headerText.isEmpty()) return;
-    const QFont font = ScenePaint::uiFont(ScenePaint::fontPx(11, 9), QFont::DemiBold);
+    const QFont font = ScenePaint::textFont(TextRole::Caption, QFont::DemiBold);
     const ScenePaint::TextLine line(m_headerText, font, width());
     const qreal y = qMax(0.0, height() - line.height() - 2.0);
     ScenePaint::addText(parent, window(), line, QPointF(0.0, y), ThemeManager::s_instance->secondaryTextColor());
@@ -131,7 +131,7 @@ void EmojiRowItem::paintMarks(QSGNode* parent) const {
 
 void EmojiRowItem::paintCells(QSGNode* parent) const {
     const int count = cellCount();
-    const int fontPx = m_emojiPixelSize > 0 ? m_emojiPixelSize : ScenePaint::fontPx(22, 12);
+    const int fontPx = m_emojiPixelSize > 0 ? m_emojiPixelSize : ScenePaint::textPx(TextRole::EmojiPicker);
     const QFont emojiFont = ScenePaint::uiFont(fontPx);
     const int iconPx = qMax(12, fontPx);
     const int pixels = qMax(1, qRound(iconPx * ScenePaint::pixelRatio(this)));

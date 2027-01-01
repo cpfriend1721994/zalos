@@ -106,7 +106,7 @@ ZDialog {
         text: root.error
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: Theme.badgeRed
     }
 

@@ -43,7 +43,7 @@ ZTile {
                 wrapMode: Text.WordWrap
                 maximumLineCount: reminderRow.titleLines
             }
-            ZCaption {
+            ZHint {
                 Layout.fillWidth: true
                 visible: reminderRow.dueText !== ""
                 text: reminderRow.dueText

@@ -128,7 +128,7 @@ ZDialog {
             persistentSelection: true
             wrapMode: TextEdit.Wrap
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBodyLarge
+            font.pixelSize: Theme.fontBody
             color: ThemeManager.textColor
             selectionColor: ThemeManager.accentColor
             selectedTextColor: ThemeManager.selectionTextColor
@@ -141,7 +141,7 @@ ZDialog {
         elide: Text.ElideMiddle
         onClicked: ZaloClient.links.openLink(pinDetailPopup.href)
     }
-    ZCaption {
+    ZHint {
         Layout.fillWidth: true
         visible: !pinDetailPopup.pinView.isLocal && pinDetailPopup.pinView.msgId !== ""
         text: I18n.t("Tin nhắn gốc không có trong lịch sử đã tải; nội dung lấy từ danh sách ghim.",

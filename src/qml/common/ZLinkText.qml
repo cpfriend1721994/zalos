@@ -9,7 +9,7 @@ ZText {
     readonly property bool hovered: mouse.containsMouse
     signal clicked()
 
-    font.pixelSize: Theme.fontSmall
+    font.pixelSize: Theme.fontCaption
     font.underline: root.interactive && root.hovered
     color: Theme.linkColor
     Accessible.role: root.interactive ? Accessible.Link : Accessible.StaticText

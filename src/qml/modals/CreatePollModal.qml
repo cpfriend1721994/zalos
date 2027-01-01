@@ -73,11 +73,10 @@ ZModal {
                 implicitHeight: Theme.dp44
                 maximumLength: 200
                 placeholderText: I18n.t("Đặt câu hỏi bình chọn", "Ask a question")
-                font.pixelSize: Theme.fontBodyLarge
                 font.weight: Font.DemiBold
             }
 
-            ZCaption {
+            ZHint {
                 visible: questionInput.length >= 160
                 Layout.alignment: Qt.AlignRight
                 text: questionInput.length + "/200"
@@ -203,7 +202,7 @@ ZModal {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: root.problem
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: Theme.badgeRed
     }
 

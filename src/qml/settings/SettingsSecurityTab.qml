@@ -83,7 +83,7 @@ ColumnLayout {
             title: cardHeader.title
             titleLines: 0
             detail: cardHeader.hint
-            detailPx: Theme.fontSmall
+            detailPx: Theme.fontCaption
             detailLines: 0
         }
 
@@ -278,7 +278,7 @@ ColumnLayout {
                 titleLines: 0
                 detail: I18n.t("Theo dõi thiết bị đang dùng tài khoản Zalo của bạn",
                                "Review devices currently linked to your Zalo account")
-                detailPx: Theme.fontSmall
+                detailPx: Theme.fontCaption
                 detailLines: 0
             }
 

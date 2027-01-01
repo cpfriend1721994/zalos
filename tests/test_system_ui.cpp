@@ -40,6 +40,7 @@
 #include <QDBusMetaType>
 #include <QDBusVariant>
 #include <QFontInfo>
+#include <QFontMetricsF>
 #include <QPalette>
 #include <QQuickImageProvider>
 #include <QQuickImageResponse>
@@ -55,6 +56,7 @@
 #include "core/network/zalo_session.h"
 #include "core/network/shared_media.h"
 #include "core/media/software_video_item.h"
+#include "core/paint/scene_paint.h"
 #include "core/platform/sound_preview.h"
 #include "core/platform/system_tray.h"
 #include "core/platform/theme_manager.h"
@@ -1020,6 +1022,53 @@ Window {
             QCOMPARE(o->property("themeFamily").toString(), expected);
             QCOMPARE(o->property("font").value<QFont>().family(), expected);
             QCOMPARE(rendered(), expected);
+        }
+    }
+
+    void testDesktopFontStyleNeverReachesTheApp() {
+        QSettings settings;
+        const QVariant saved = settings.value("appearance/fontFamily");
+        const QFont before = QGuiApplication::font();
+        auto restore = qScopeGuard([&settings, saved, before]() {
+            if (saved.isValid()) settings.setValue("appearance/fontFamily", saved);
+            else settings.remove("appearance/fontFamily");
+            QGuiApplication::setFont(before);
+        });
+        QFont desktop;
+        QVERIFY(desktop.fromString(QStringLiteral("Fixture Desktop,22,-1,5,500,1,1,1,0,0,0,0,0,0,0,1,Medium Italic")));
+        QCOMPARE(desktop.styleName(), QStringLiteral("Medium Italic"));
+        for (const QString& choice : {QString(), ThemeManager::desktopFontChoice()}) {
+            if (choice.isEmpty()) settings.remove("appearance/fontFamily");
+            else settings.setValue("appearance/fontFamily", choice);
+            QGuiApplication::setFont(desktop);
+            ThemeManager themeMgr;
+            const QFont app = QGuiApplication::font();
+            QCOMPARE(app.family(), themeMgr.systemFontFamily());
+            QCOMPARE(app.styleName(), QString());
+            QCOMPARE(app.weight(), QFont::Normal);
+            QVERIFY(!app.italic() && !app.underline() && !app.strikeOut());
+            QCOMPARE(app.pixelSize(), Zalos::Core::Platform::textSize(Zalos::Core::Platform::TextRole::Body).px);
+            QCOMPARE(app.hintingPreference(), QFont::PreferVerticalHinting);
+
+            const QString sample = QStringLiteral("Tối nay mình họp lúc 8 giờ nhé");
+            auto drawnWidth = [&sample](QFont::Weight weight) {
+                return QFontMetricsF(Zalos::Core::Paint::ScenePaint::uiFont(40, weight)).horizontalAdvance(sample);
+            };
+            QVERIFY(drawnWidth(QFont::Medium) > drawnWidth(QFont::Normal));
+            QVERIFY(drawnWidth(QFont::DemiBold) > drawnWidth(QFont::Medium));
+            QVERIFY(drawnWidth(QFont::Bold) > drawnWidth(QFont::DemiBold));
+
+            QQmlEngine engine;
+            engine.addImportPath("qrc:/");
+            engine.addImportPath("qrc:/qt/qml");
+            QQmlComponent c(&engine);
+            c.setData("import QtQuick\nimport Zalos\nText { text: 'Fixture'; font.family: Theme.fontFamily; font.weight: Font.Bold }", QUrl());
+            std::unique_ptr<QObject> o(c.create());
+            QVERIFY2(o, qPrintable(c.errorString()));
+            const QFont drawn = o->property("font").value<QFont>();
+            QCOMPARE(drawn.weight(), QFont::Bold);
+            QCOMPARE(drawn.styleName(), QString());
+            QVERIFY(!drawn.italic());
         }
     }
 
@@ -4756,7 +4805,7 @@ Window {
                 QVERIFY(title != nullptr);
                 QVERIFY(qAbs(title->x() + title->width() / 2 - titleBar->width() / 2) <= 1.0);
                 QVERIFY(title != nullptr);
-                QCOMPARE(title->property("font").value<QFont>().pixelSize(), 13);
+                QCOMPARE(title->property("font").value<QFont>().pixelSize(), Zalos::Core::Paint::ScenePaint::textPx(Zalos::Core::Platform::TextRole::Body));
                 const int savedMode = themeMgr.themeMode();
                 for (const int mode : {0, 1}) {
                     themeMgr.setThemeMode(mode);
@@ -5770,7 +5819,7 @@ import Zalos
 Window {
     id: window
     width: 400; height: 300; visible: false
-    readonly property var tokens: [Theme.dp2, Theme.dp5, Theme.dp8, Theme.dp14, Theme.dp28, Theme.dp96, Theme.menuGap, Theme.fontSmall]
+    readonly property var tokens: [Theme.dp2, Theme.dp5, Theme.dp8, Theme.dp14, Theme.dp28, Theme.dp96, Theme.menuGap, Theme.fontCaption]
     readonly property var computed: [Theme.dp(2), Theme.dp(5), Theme.dp(8), Theme.dp(14), Theme.dp(28), Theme.dp(96), Theme.dp(10), Math.max(9, Math.round(12 * Theme.uiScale))]
     readonly property bool showing: UiWindow.showing
     Component.onCompleted: UiWindow.window = window
@@ -5950,6 +5999,14 @@ Window {
     }
 
 private:
+    static bool isTextRoleSize(int px, qreal scale) {
+        using Zalos::Core::Platform::TextRole;
+        for (const TextRole role : {TextRole::Badge, TextRole::Caption, TextRole::Body, TextRole::Title, TextRole::Headline,
+                                    TextRole::Display, TextRole::EmojiPicker, TextRole::EmojiStrike})
+            if (Zalos::Core::Platform::scaledTextPx(role, scale) == px) return true;
+        return false;
+    }
+
     void auditTextFit(const QList<QSize>& sizes, bool includeLogin = true) {
         TestSupport::FastAnimations fastAnimations;
         ZaloClient client;
@@ -6001,6 +6058,19 @@ private:
                         const QPointF p = item->mapToItem(window->contentItem(), QPointF(0, 0));
                         const QRectF rect(p, QSizeF(item->width(), item->height()));
                         labels << Label{item, rect, content};
+                        const QFont font = item->property("font").value<QFont>();
+                        static const QSet<QString> miniatures{QStringLiteral("SettingsChatPreview"), QStringLiteral("SettingsChatTab")};
+                        const bool miniature = std::any_of(miniatures.cbegin(), miniatures.cend(), [item](const QString& owner) {
+                            for (QQuickItem* up = item; up; up = up->parentItem())
+                                if (QString::fromLatin1(up->metaObject()->className()).startsWith(owner)) return true;
+                            return false;
+                        });
+                        if (!miniature && !isTextRoleSize(font.pixelSize(), pct / 100.0))
+                            report << QStringLiteral("%1 [size] %2 is drawn at %3 px").arg(where, content.left(60)).arg(font.pixelSize());
+                        if (font.weight() != QFont::Normal && font.weight() != QFont::Medium && font.weight() != QFont::DemiBold)
+                            report << QStringLiteral("%1 [weight] %2 has weight %3").arg(where, content.left(60)).arg(font.weight());
+                        if (font.family() != themeMgr.systemFontFamily() && font.family() != themeMgr.emojiFontFamily())
+                            report << QStringLiteral("%1 [family] %2 uses %3").arg(where, content.left(60), font.family());
                         QString kind;
                         const bool fixtureName = content.contains(QStringLiteral("Nhóm thử nghiệm"))
                             || content.contains(QStringLiteral("Fixture long message"))

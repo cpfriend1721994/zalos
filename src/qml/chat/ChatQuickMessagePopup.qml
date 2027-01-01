@@ -147,7 +147,7 @@ ZPopup {
                 text: "/" + quickView.keyword
                 textColor: Theme.zaloBlue
                 fontWeight: Font.DemiBold
-                fontPx: Theme.fontSmall
+                fontPx: Theme.fontCaption
                 detail: quickView.text + (quickView.hasMedia ? I18n.t("  (kèm ảnh: chưa hỗ trợ gửi)", "  (with photo: not sent yet)") : "")
                 onClicked: {
                     quickMsgPopup.input.text = quickView.text;

@@ -50,7 +50,6 @@ ZSurface {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: ecardCard.text
-            font.pixelSize: Theme.fontBodyLarge
             font.weight: Font.DemiBold
         }
 
@@ -61,7 +60,7 @@ ZSurface {
             wrapMode: Text.Wrap
             elide: Text.ElideNone
             text: ecardCard.linkifiedDesc
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             color: ThemeManager.secondaryTextColor
         }
 

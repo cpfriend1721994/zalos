@@ -50,12 +50,12 @@ void SettingsRowItem::measure() {
     const qreal room = width() > 0.0 ? line - gap - m_trailingWidth : minimumText;
     const bool below = m_trailingHeight > 0.0 && room < minimumText;
     const qreal textWidth = qMax<qreal>(1.0, below ? line : room);
-    m_heading.setPlain(m_title, ScenePaint::uiFont(ScenePaint::fontPx(13, 10)), m_singleLine ? 1 : 0);
+    m_heading.setPlain(m_title, ScenePaint::textFont(TextRole::Body), m_singleLine ? 1 : 0);
     m_heading.fit(textWidth);
     if (m_subtitle.isEmpty()) {
         m_details.clear();
     } else {
-        m_details.setPlain(m_subtitle, ScenePaint::uiFont(ScenePaint::fontPx(11, 8)));
+        m_details.setPlain(m_subtitle, ScenePaint::textFont(TextRole::Caption));
         m_details.fit(textWidth);
     }
     const qreal head = qMax<qreal>(textHeight(), m_iconName.isEmpty() ? 0 : ScenePaint::dp(kBadge));

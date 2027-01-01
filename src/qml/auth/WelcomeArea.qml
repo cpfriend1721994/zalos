@@ -12,7 +12,7 @@ Rectangle {
     readonly property int totalSlides: slides.count
 
     readonly property bool showChevrons: width >= 480
-    readonly property int sideMargin: showChevrons ? 80 : 16
+    readonly property int sideMargin: showChevrons ? 68 : 16
 
     component ChevronButton: ZIconButton {
         visible: root.showChevrons
@@ -79,7 +79,7 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: I18n.t("Chào mừng bạn đến với Zalos", "Welcome to Zalos")
-                    font.pixelSize: Theme.fontHero
+                    font.pixelSize: Theme.fontDisplay
                     font.weight: Font.DemiBold
                 }
 

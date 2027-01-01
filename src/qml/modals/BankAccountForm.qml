@@ -39,7 +39,7 @@ ColumnLayout {
         limit: 6
     }
 
-    ZCaption {
+    ZHint {
         Layout.fillWidth: true
         text: I18n.t("Dán tin nhắn chuyển khoản để tự điền", "Paste a transfer message to fill in automatically")
         font.weight: Font.DemiBold
@@ -105,8 +105,8 @@ ColumnLayout {
                     visible: form.draft.number !== ""
                     text: form.draft.number
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSubtitle
-                    font.weight: Font.Bold
+                    font.pixelSize: Theme.fontTitle
+                    font.weight: Font.DemiBold
                     color: Theme.zaloBlueTonalText
                 }
                 ZHint {
@@ -129,7 +129,7 @@ ColumnLayout {
         }
     }
 
-    ZCaption {
+    ZHint {
         visible: form.draft.bin === 0
         Layout.fillWidth: true
         text: I18n.t("Ngân hàng", "Bank")
@@ -170,7 +170,7 @@ ColumnLayout {
         }
     }
 
-    ZCaption {
+    ZHint {
         Layout.fillWidth: true
         text: I18n.t("Số tài khoản", "Account number")
         font.weight: Font.DemiBold
@@ -193,7 +193,7 @@ ColumnLayout {
         color: Theme.badgeRed
     }
 
-    ZCaption {
+    ZHint {
         Layout.fillWidth: true
         text: I18n.t("Tên chủ tài khoản", "Account holder")
         font.weight: Font.DemiBold

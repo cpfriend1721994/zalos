@@ -111,7 +111,7 @@ ZModal {
             anchors.bottomMargin: 8
             spacing: 2
 
-            ZCaption {
+            ZHint {
                 text: root.mode === "message" || root.mode === "messages" ? I18n.t("Nội dung tin nhắn:", "Message content:")
                                               : I18n.t("Danh thiếp:", "Contact card:")
             }
@@ -150,7 +150,7 @@ ZModal {
         searchRefocusOnClear: false
         showCountLabel: true
         countText: root.mode === "pickContact" ? I18n.t("Bạn bè", "Friends") : I18n.t("Gần đây", "Recent")
-        countFontPixelSize: Theme.fontSmall
+        countFontPixelSize: Theme.fontCaption
         countFontWeight: Font.DemiBold
         listVisible: root.mode !== "pickContact"
         listSpacing: 4

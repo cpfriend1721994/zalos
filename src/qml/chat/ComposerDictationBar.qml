@@ -23,7 +23,6 @@ Rectangle {
             Layout.fillWidth: true
             text: dictationBar.failed ? ZaloClient.dictation.message
                                       : I18n.t("Đang chuyển lời nói thành chữ…", "Turning your speech into text…")
-            font.pixelSize: Theme.fontBodyLarge
             elide: Text.ElideRight
         }
         ZButton {

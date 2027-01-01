@@ -164,7 +164,7 @@ Item {
                         text: memberTile.shared ? I18n.t("Màn hình chia sẻ", "Shared screen") : (memberTile.sid === -1 ? I18n.t("Bạn", "You") : memberTile.name)
                         elide: Text.ElideRight
                         width: Math.min(memberNameText.implicitWidth, Theme.dp(160))
-                        font.pixelSize: Theme.fontSmall
+                        font.pixelSize: Theme.fontCaption
                         color: "#FFFFFF"
                         anchors.verticalCenter: badgeRow.verticalCenter
                     }

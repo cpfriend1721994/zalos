@@ -257,8 +257,21 @@ int dp(int px) {
     return px <= 0 ? 0 : qMax(1, qRound(px * uiScale()));
 }
 
-int fontPx(int basePx, int minimumPx) {
-    return qMax(minimumPx, qRound(basePx * uiScale()));
+int textPx(Platform::TextSize size) {
+    return Platform::scaledTextPx(size, uiScale());
+}
+
+int textPx(Platform::TextRole role) {
+    return Platform::scaledTextPx(role, uiScale());
+}
+
+static std::function<void(const QFont&)>& fontProbe() {
+    static std::function<void(const QFont&)> probe;
+    return probe;
+}
+
+void setFontProbeForTesting(std::function<void(const QFont&)> probe) {
+    fontProbe() = std::move(probe);
 }
 
 QFont uiFont(int pixelSize, QFont::Weight weight) {
@@ -269,7 +282,12 @@ QFont uiFont(int pixelSize, QFont::Weight weight) {
     }
     font.setPixelSize(qMax(1, pixelSize));
     font.setWeight(weight);
+    if (fontProbe()) fontProbe()(font);
     return font;
+}
+
+QFont textFont(Platform::TextRole role, QFont::Weight weight) {
+    return uiFont(textPx(role), weight);
 }
 
 qreal pixelRatio(const QQuickItem* item) {

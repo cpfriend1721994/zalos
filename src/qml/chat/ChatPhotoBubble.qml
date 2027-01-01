@@ -90,7 +90,7 @@ Item {
                       ? I18n.t("Ảnh quá lớn để hiển thị", "Photo too large to display")
                       : (mediaBox.messageType === "video" ? I18n.t("Không mở được video", "Couldn't open this video")
                                                           : I18n.t("Không mở được ảnh", "Couldn't open this photo"))
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
             }
             ZText {
                 Layout.alignment: Qt.AlignHCenter

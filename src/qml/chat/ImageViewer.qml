@@ -275,7 +275,6 @@ Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     text: previewPhoto.shown ? viewer.previewNotice : viewer.failure
                     color: "#CFD3D8"
-                    font.pixelSize: Theme.fontBodyLarge
                 }
                 ZButton {
                     objectName: "imageViewerRetryButton"
@@ -345,7 +344,7 @@ Rectangle {
                 ZText {
                     text: TextUtils.clockText(viewer.video.position / 1000) + " / " + TextUtils.clockText(viewer.video.duration / 1000)
                     color: "#E5E7EB"
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                 }
 
                 ZSlider {
@@ -413,7 +412,6 @@ Rectangle {
                 ZText {
                     text: viewer.title
                     color: "#FFFFFF"
-                    font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -421,7 +419,7 @@ Rectangle {
                 ZText {
                     text: viewer.subtitle
                     color: "#AEB4BC"
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }

@@ -90,7 +90,7 @@ ZDialog {
                     ZText {
                         anchors.centerIn: parent
                         text: pinSlot.index < pinInput.text.length ? "●" : ""
-                        font.pixelSize: Theme.fontTitleLarge
+                        font.pixelSize: Theme.fontHeadline
                     }
                 }
             }
@@ -109,7 +109,7 @@ ZDialog {
         text: pinFlow.error
         wrapMode: Text.Wrap
         horizontalAlignment: Text.AlignHCenter
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: Theme.badgeRed
     }
 
@@ -122,7 +122,7 @@ ZDialog {
                      "Forgot your PIN? You have to <a href=\"reset\">reset it.</a>")
         linkColor: Theme.zaloBlue
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         color: ThemeManager.secondaryTextColor
         onLinkActivated: { root.close(); ZaloClient.openSettings("security"); }
     }

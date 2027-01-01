@@ -51,7 +51,7 @@ ColumnLayout {
                 titlePx: Theme.fontTitle
                 detail: I18n.t("Ứng dụng Zalo không chính thức cho Linux, viết bằng C++/Qt6 (mã nguồn mở MIT)",
                                "An unofficial Zalo client for Linux, built with C++/Qt6 (MIT open source)")
-                detailPx: Theme.fontSmall
+                detailPx: Theme.fontCaption
                 detailLines: 0
             }
         }
@@ -145,7 +145,7 @@ ColumnLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: ZaloClient.updates.updateStatus
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             font.weight: ZaloClient.updates.updateAvailable ? Font.DemiBold : Font.Normal
             color: ZaloClient.updates.updateAvailable ? Theme.linkColor : ThemeManager.secondaryTextColor
         }
@@ -157,7 +157,7 @@ ColumnLayout {
                          "Snap Store and Flathub builds update via the store")
         }
 
-        ZCaption {
+        ZHint {
             visible: ZaloClient.updates.updateAvailable && ZaloClient.updates.packageKind === "nix"
             Layout.fillWidth: true
             wrapMode: Text.WordWrap

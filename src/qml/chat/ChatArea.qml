@@ -426,7 +426,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: floatingDatePill.label
                     color: "#FFFFFF"
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                 }
             }
 

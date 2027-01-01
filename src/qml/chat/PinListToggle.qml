@@ -12,7 +12,7 @@ ZTile {
     leftAligned: true
     leftInset: 10
     rightInset: 24
-    fontPx: Theme.fontSmall
+    fontPx: Theme.fontCaption
 
     ZIcon {
         anchors.right: pinToggle.right

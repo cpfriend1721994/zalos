@@ -20,7 +20,7 @@ ZModal {
         property int value: 0
         Layout.fillWidth: true
 
-        ZCaption {
+        ZHint {
             Layout.fillWidth: true
             text: overviewRow.label
         }
@@ -69,7 +69,7 @@ ZModal {
                     Layout.fillWidth: true
                     text: I18n.t("Tài liệu của tôi", "My Documents")
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSubtitle
+                    font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }
             }
@@ -150,13 +150,13 @@ ZModal {
                         value: summary.bankCount
                     }
 
-                    ZCaption {
+                    ZHint {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: I18n.t("Dung lượng file đã tải: ", "Downloaded file size: ") + root.formatBytes(summary.fileBytes)
                     }
 
-                    ZCaption {
+                    ZHint {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         text: I18n.t("Thống kê theo các mục đã tải về máy.", "Counts cover items loaded on this device.")

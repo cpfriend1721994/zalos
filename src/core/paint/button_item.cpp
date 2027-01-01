@@ -183,7 +183,7 @@ void ButtonItem::setVariant(const QString& variant) {
 
 QFont ButtonItem::labelFont() const {
     const bool small = isChip() || (isOverlay() && !isFlatOverlay());
-    const int px = m_fontPx > 0 ? m_fontPx : small ? ScenePaint::fontPx(12, 9) : ScenePaint::fontPx(13, 10);
+    const int px = m_fontPx > 0 ? m_fontPx : small ? ScenePaint::textPx(TextRole::Caption) : ScenePaint::textPx(TextRole::Body);
     if (isChip()) return ScenePaint::uiFont(px, m_active ? QFont::DemiBold : QFont::Normal);
     return ScenePaint::uiFont(px, small ? QFont::Medium : QFont::Normal);
 }

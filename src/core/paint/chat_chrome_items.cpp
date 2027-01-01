@@ -32,11 +32,11 @@ constexpr int kReplyClose = 24;
 constexpr int kReplyGap = 10;
 
 QFont chromeSmall(QFont::Weight weight = QFont::Normal) {
-    return ScenePaint::uiFont(ScenePaint::fontPx(12, 9), weight);
+    return ScenePaint::textFont(TextRole::Caption, weight);
 }
 
 QFont chromeCaption() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(11, 8));
+    return ScenePaint::textFont(TextRole::Caption);
 }
 
 QFont typingFont() {

@@ -37,7 +37,7 @@ Item {
         ? Math.max(detailView.totalMemberCount, detailView.info.membersCount)
         : detailView.filteredModel.sourceCount
 
-    component MonthHeader: ZCaption {
+    component MonthHeader: ZHint {
         id: monthHeader
         required property string section
         objectName: "infoMonthHeader"

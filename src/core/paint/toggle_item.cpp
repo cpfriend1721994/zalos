@@ -26,7 +26,7 @@ constexpr int kRingDot = 10;
 constexpr qreal kThinRing = 1.5;
 
 QFont labelFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
+    return ScenePaint::textFont(TextRole::Body);
 }
 
 int labelLeft() {

@@ -60,3 +60,6 @@ cp -a %{zalos_stage}/. %{buildroot}/
 /usr/share/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
 /usr/share/zalos/fonts/TwemojiMozilla.ttf
 /usr/share/zalos/fonts/NotoSans-VF.ttf
+/usr/share/zalos/fonts/NotoSans-Medium.ttf
+/usr/share/zalos/fonts/NotoSans-SemiBold.ttf
+/usr/share/zalos/fonts/NotoSans-Bold.ttf

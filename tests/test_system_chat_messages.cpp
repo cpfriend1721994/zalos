@@ -3682,7 +3682,7 @@ Window {
                 bottom = part.bottom();
             }
             if (!parts.text.isEmpty() && !row->longBody() && !row->hasRichMarkup() && row->jumboEmojiSize() == 0 && !row->isRecalled()) {
-                QFont font = ScenePaint::uiFont(ScenePaint::fontPx(14, 11));
+                QFont font = ScenePaint::textFont(Zalos::Core::Platform::TextRole::Body);
                 reference->setProperty("font", font);
                 reference->setProperty("text", row->text());
                 reference->setWidth(qCeil(parts.text.width()));

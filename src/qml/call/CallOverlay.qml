@@ -261,7 +261,7 @@ CallStageItem {
                     id: presentText
                     anchors.centerIn: parent
                     text: I18n.t("Đang chia sẻ màn hình", "Screen is being shared")
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     color: "#FFFFFF"
                 }
             }
@@ -471,7 +471,7 @@ CallStageItem {
             padX: Theme.dp24
             visible: !root.minimized && !!(ZaloClient.calls.peerSharing && root.phase === "connected")
             text: I18n.t("Người kia đang chia sẻ màn hình", "The other person is sharing their screen")
-            fontSize: Theme.fontSmall
+            fontSize: Theme.fontCaption
             fontWeight: Font.Medium
         }
 
@@ -554,7 +554,7 @@ CallStageItem {
             border.color: ThemeManager.borderColor
             visible: !root.minimized && callTexts.videoNoteText !== ""
 
-            ZCaption {
+            ZHint {
                 id: videoNote
                 anchors.centerIn: parent
                 width: videoNoteBox.width - 20

@@ -80,7 +80,6 @@ ZPopup {
             ZText {
                 Layout.fillWidth: true
                 text: I18n.t("Nền bản vẽ", "Drawing background")
-                font.pixelSize: Theme.fontBodyLarge
                 font.weight: Font.DemiBold
             }
 
@@ -151,7 +150,7 @@ ZPopup {
                 Item { Layout.fillWidth: true }
             }
 
-            ZCaption {
+            ZHint {
                 Layout.fillWidth: true
                 text: I18n.t("Màu đang chọn: ", "Selected: ") + swatches.currentTitle
             }
@@ -197,7 +196,7 @@ ZPopup {
                 text: I18n.t("Chưa chọn ảnh nào", "No picture chosen yet")
                 color: ThemeManager.secondaryTextColor
             }
-            ZCaption {
+            ZHint {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap

@@ -48,7 +48,7 @@ Rectangle {
                 title: card.phoneQuery
                        ? I18n.t("Tìm số điện thoại trên Zalo", "Find phone on Zalo")
                        : I18n.t("Tìm tên người dùng trên Zalo", "Find username on Zalo")
-                titlePx: Theme.fontSmall
+                titlePx: Theme.fontCaption
                 detail: card.query
             }
 

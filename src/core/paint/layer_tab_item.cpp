@@ -22,7 +22,7 @@ constexpr float kLayerTabDividerOpacity = 0.85f;
 constexpr qreal kLayerTabUnderline = 2.0;
 
 QFont layerTabBadgeFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(9, 8), QFont::DemiBold);
+    return ScenePaint::textFont(TextRole::Badge, QFont::DemiBold);
 }
 
 }
@@ -30,7 +30,7 @@ QFont layerTabBadgeFont() {
 LayerTabItem::LayerTabItem(QQuickItem* parent) : PressableItem(parent) {}
 
 QFont LayerTabItem::titleFont() const {
-    return ScenePaint::uiFont(m_fontPx > 0 ? m_fontPx : ScenePaint::fontPx(13, 10), m_selected ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::uiFont(m_fontPx > 0 ? m_fontPx : ScenePaint::textPx(TextRole::Body), m_selected ? QFont::DemiBold : QFont::Normal);
 }
 
 void LayerTabItem::measure() {

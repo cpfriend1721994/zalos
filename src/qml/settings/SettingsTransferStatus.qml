@@ -17,7 +17,7 @@ SettingsGroupCard {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: ZaloClient.dataTransfer.statusText
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
         }
 
         ZButton {

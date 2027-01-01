@@ -53,10 +53,10 @@ Item {
                 id: helloBtnRow
                 anchors.centerIn: helloButton
                 spacing: Theme.dp6
-                Text { font.family: Theme.fontFamily; text: "👋"; font.pixelSize: Theme.fontBodyLarge }
+                Text { font.family: Theme.fontFamily; text: "👋"; font.pixelSize: Theme.fontBody }
                 ZText {
                     text: I18n.t("Gửi lời chào", "Say hello")
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     font.weight: Font.DemiBold
                     color: "#FFFFFF"
                 }

@@ -73,11 +73,12 @@ Rectangle {
             spacing: 2
 
             ZText {
+                objectName: "chatHeaderName"
                 text: ZaloClient.currentConversationName !== ""
                       ? ZaloClient.currentConversationName
                       : I18n.t("Người dùng Zalo", "Zalo user")
                 font.weight: Font.DemiBold
-                font.pixelSize: Theme.fontSubtitle
+                font.pixelSize: Theme.fontTitle
                 font.underline: headerNameMouse.containsMouse
                 elide: Text.ElideRight
                 Layout.fillWidth: true

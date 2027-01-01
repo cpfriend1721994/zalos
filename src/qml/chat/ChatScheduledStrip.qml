@@ -32,7 +32,7 @@ ZSurface {
                 ZText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     font.weight: Font.Normal
                     text: (schedView.sendState === "failed" ? I18n.t("Gửi lỗi · ", "Failed · ")
                            : schedView.sendState === "sending" ? I18n.t("Đang gửi · ", "Sending · ")

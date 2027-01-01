@@ -27,7 +27,7 @@ ZPopup {
             Layout.alignment: Qt.AlignHCenter
             visible: zoom.caption !== ""
             text: zoom.caption
-            font.pixelSize: Theme.fontSubtitle
+            font.pixelSize: Theme.fontTitle
             font.weight: Font.DemiBold
         }
         Image {

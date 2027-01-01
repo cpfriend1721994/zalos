@@ -40,7 +40,6 @@ Loader {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: root.title
-            font.pixelSize: Theme.fontBodyLarge
             font.weight: Font.DemiBold
         }
 

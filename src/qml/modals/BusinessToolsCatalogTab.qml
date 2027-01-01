@@ -87,7 +87,7 @@ Item {
                             spacing: Theme.dp6
                             ZText {
                                 text: catChip.modelData.name
-                                font.pixelSize: Theme.fontSmall
+                                font.pixelSize: Theme.fontCaption
                                 font.weight: catChip.active ? Font.DemiBold : Font.Normal
                                 color: catChip.active ? ThemeManager.accentTonalTextColor : ThemeManager.textColor
                             }
@@ -383,7 +383,7 @@ Item {
                             ZText {
                                 Layout.fillWidth: true
                                 text: prodRow.modelData.priceLabel
-                                font.pixelSize: Theme.fontSmall
+                                font.pixelSize: Theme.fontCaption
                                 font.weight: Font.DemiBold
                                 color: Theme.zaloBlue
                                 elide: Text.ElideRight

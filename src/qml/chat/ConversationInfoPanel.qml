@@ -56,7 +56,7 @@ Rectangle {
             onClicked: quickActions.run(qa.name, qa)
         }
 
-        ZCaption {
+        ZHint {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             text: qa.caption
@@ -220,7 +220,7 @@ Rectangle {
                             anchors.centerIn: parent
                             spacing: Theme.dp4
                             ZIcon { name: "group"; size: 12; color: Theme.zaloBlue }
-                            ZCaption {
+                            ZHint {
                                 font.weight: Font.Medium
                                 text: I18n.t("Cộng đồng", "Community")
                             }

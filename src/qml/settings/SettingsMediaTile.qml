@@ -50,7 +50,7 @@ ZTile {
             color: mediaTile.checked ? Theme.zaloBlueTonalText : ThemeManager.textColor
         }
 
-        ZCaption {
+        ZHint {
             width: tileColumn.width
             horizontalAlignment: Text.AlignHCenter
             text: mediaTile.caption

@@ -36,7 +36,7 @@ ZDialog {
 
     onAboutToShow: root.reload()
 
-    ZCaption {
+    ZHint {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         text: I18n.t("Chỉ xóa ảnh, video, tệp và tin thoại đã tự lưu trên máy này, tin nhắn vẫn còn trong hội thoại và trên tài khoản Zalo",
@@ -57,7 +57,7 @@ ZDialog {
 
         Item { Layout.fillWidth: true }
 
-        ZCaption {
+        ZHint {
             objectName: "conversationStorageCount"
             text: root.pickedSet.count > 0
                   ? I18n.t("Đã chọn %1 · %2", "%1 selected · %2").arg(root.pickedSet.count)

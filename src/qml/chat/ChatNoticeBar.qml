@@ -31,7 +31,7 @@ Rectangle {
             text: noticeBar.text
             elide: noticeBar.compact ? Text.ElideRight : Text.ElideNone
             wrapMode: noticeBar.compact ? Text.NoWrap : Text.Wrap
-            font.pixelSize: noticeBar.compact ? Theme.fontSmall : Theme.fontBody
+            font.pixelSize: noticeBar.compact ? Theme.fontCaption : Theme.fontBody
             color: noticeBar.textColor
         }
         ZLinkText {

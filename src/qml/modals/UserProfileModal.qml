@@ -412,7 +412,7 @@ Item {
                                   : I18n.t("Người dùng Zalo", "Zalo User")
                             font.family: Theme.fontFamily
                             font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontTitleLarge
+                            font.pixelSize: Theme.fontHeadline
                             color: Theme.clearColor
                             selectionColor: ThemeManager.accentColor
                             selectedTextColor: ThemeManager.selectionTextColor
@@ -516,7 +516,7 @@ Item {
                     }
                 }
 
-                ZCaption {
+                ZHint {
                     visible: ZaloClient.profile.isSelf && root.isEditing
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
@@ -593,7 +593,7 @@ Item {
             padding: Theme.dp20
             contentSpacing: Theme.dp12
             title: I18n.t("Mã QR của tôi", "My QR code")
-            titlePixelSize: Theme.fontSubtitle
+            titlePixelSize: Theme.fontTitle
             onOpened: ZaloClient.profile.loadMyQr()
 
             Image {
@@ -610,7 +610,7 @@ Item {
                 fillMode: Image.PreserveAspectFit
             }
 
-            ZCaption {
+            ZHint {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap

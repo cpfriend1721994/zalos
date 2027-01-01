@@ -70,7 +70,7 @@ ConversationRowItem {
             wrapMode: Text.WordWrap
             text: swipeAction.label
             color: "#FFFFFF"
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
         }
         MouseArea {
             anchors.fill: parent

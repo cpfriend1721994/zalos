@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform/theme_manager.h"
+#include "platform/type_scale.h"
 
 #include <QColor>
 #include <QObject>
@@ -39,19 +40,13 @@ class ThemeTokens : public QObject {
     Q_PROPERTY(QColor warningColor READ warningColor CONSTANT FINAL)
     Q_PROPERTY(QColor logoPlate READ logoPlate CONSTANT FINAL)
     Q_PROPERTY(QColor mediaHover READ mediaHover CONSTANT FINAL)
-    Q_PROPERTY(int fontMicro READ fontMicro NOTIFY scaleChanged FINAL)
-    Q_PROPERTY(int fontTiny READ fontTiny NOTIFY scaleChanged FINAL)
+    Q_PROPERTY(int fontBadge READ fontBadge NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontCaption READ fontCaption NOTIFY scaleChanged FINAL)
-    Q_PROPERTY(int fontSmall READ fontSmall NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontBody READ fontBody NOTIFY scaleChanged FINAL)
-    Q_PROPERTY(int fontBodyLarge READ fontBodyLarge NOTIFY scaleChanged FINAL)
-    Q_PROPERTY(int fontSubtitle READ fontSubtitle NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontTitle READ fontTitle NOTIFY scaleChanged FINAL)
-    Q_PROPERTY(int fontTitleLarge READ fontTitleLarge NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontHeadline READ fontHeadline NOTIFY scaleChanged FINAL)
-    Q_PROPERTY(int fontEmojiPicker READ fontEmojiPicker NOTIFY scaleChanged FINAL)
-    Q_PROPERTY(int fontHero READ fontHero NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontDisplay READ fontDisplay NOTIFY scaleChanged FINAL)
+    Q_PROPERTY(int fontEmojiPicker READ fontEmojiPicker NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int fontEmojiStrike READ fontEmojiStrike NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int railWidth READ railWidth NOTIFY scaleChanged FINAL)
     Q_PROPERTY(int sidebarWidth READ sidebarWidth NOTIFY scaleChanged FINAL)
@@ -125,20 +120,14 @@ public:
     QColor warningColor() const { return QColor(0xF5, 0x9E, 0x0B); }
     QColor logoPlate() const { return QColor(0xFF, 0xFF, 0xFF); }
     QColor mediaHover() const { return QColor(0, 0, 0, 0x33); }
-    int fontMicro() const { return font(9, 8); }
-    int fontTiny() const { return font(10, 8); }
-    int fontCaption() const { return font(11, 8); }
-    int fontSmall() const { return font(12, 9); }
-    int fontBody() const { return font(13, 10); }
-    int fontBodyLarge() const { return font(14, 11); }
-    int fontSubtitle() const { return font(15, 11); }
-    int fontTitle() const { return font(16, 12); }
-    int fontTitleLarge() const { return font(18, 13); }
-    int fontHeadline() const { return font(20, 14); }
-    int fontEmojiPicker() const { return font(22, 12); }
-    int fontHero() const { return font(24, 16); }
-    int fontDisplay() const { return font(28, 18); }
-    int fontEmojiStrike() const { return font(36, 12); }
+    int fontBadge() const { return scaledTextPx(TextRole::Badge, uiScale()); }
+    int fontCaption() const { return scaledTextPx(TextRole::Caption, uiScale()); }
+    int fontBody() const { return scaledTextPx(TextRole::Body, uiScale()); }
+    int fontTitle() const { return scaledTextPx(TextRole::Title, uiScale()); }
+    int fontHeadline() const { return scaledTextPx(TextRole::Headline, uiScale()); }
+    int fontDisplay() const { return scaledTextPx(TextRole::Display, uiScale()); }
+    int fontEmojiPicker() const { return scaledTextPx(TextRole::EmojiPicker, uiScale()); }
+    int fontEmojiStrike() const { return scaledTextPx(TextRole::EmojiStrike, uiScale()); }
     int motion() const { return m_theme && m_theme->reducedMotion() ? 0 : 1; }
     int railWidth() const { return size(64); }
     int sidebarWidth() const { return size(kSidebarWidth); }
@@ -189,7 +178,6 @@ signals:
 
 private:
     int size(int px) const { return qMax(1, qRound(px * uiScale())); }
-    int font(int px, int least) const { return qMax(least, qRound(px * uiScale())); }
 
     QPointer<ThemeManager> m_theme;
 };

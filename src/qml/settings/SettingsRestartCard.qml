@@ -26,7 +26,6 @@ Rectangle {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: restartCard.message
-            font.pixelSize: Theme.fontSmall
         }
 
         ZButton {

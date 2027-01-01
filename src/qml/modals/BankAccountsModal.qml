@@ -152,10 +152,10 @@ ZModal {
                                     Layout.fillWidth: true
                                     text: accountRow.account.numAccBank
                                     elide: Text.ElideRight
-                                    font.pixelSize: Theme.fontSmall
+                                    font.pixelSize: Theme.fontCaption
                                     color: Theme.zaloBlueTonalText
                                 }
-                                ZCaption {
+                                ZHint {
                                     Layout.fillWidth: true
                                     visible: accountRow.account.nameAccBank !== ""
                                     text: accountRow.account.nameAccBank
@@ -250,15 +250,14 @@ ZModal {
                         Layout.fillWidth: true
                         text: root.qrHolder !== "" ? (root.qrBankName + " (" + root.qrHolder + ")") : root.qrBankName
                         elide: Text.ElideRight
-                        font.pixelSize: Theme.fontBodyLarge
                         font.weight: Font.DemiBold
                     }
                     RowLayout {
                         spacing: Theme.dp4
                         ZText {
                             text: root.qrAccount
-                            font.pixelSize: Theme.fontSubtitle
-                            font.weight: Font.Bold
+                            font.pixelSize: Theme.fontTitle
+                            font.weight: Font.DemiBold
                             color: Theme.zaloBlueTonalText
                         }
                         ZIconButton {

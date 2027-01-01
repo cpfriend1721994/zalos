@@ -61,7 +61,7 @@ ColumnLayout {
         ZText {
             Layout.fillWidth: true
             text: previewOption.label
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             wrapMode: Text.WordWrap
         }
     }

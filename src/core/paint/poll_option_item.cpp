@@ -24,11 +24,11 @@ constexpr int kFace = 20;
 constexpr int kFaceOverlap = 6;
 
 QFont textFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
+    return ScenePaint::textFont(TextRole::Body);
 }
 
 QFont resultFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(12, 9));
+    return ScenePaint::textFont(TextRole::Caption);
 }
 
 }

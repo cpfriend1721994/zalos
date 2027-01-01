@@ -73,7 +73,7 @@ ZPopupMenu {
             id: removeSize
             visible: false
             variant: "secondary"
-            fontPx: Theme.fontBodyLarge
+            fontPx: Theme.fontBody
             text: I18n.t("Gỡ", "Remove")
         }
 
@@ -89,7 +89,7 @@ ZPopupMenu {
                     required property ReactionGroupView modelData
                     objectName: "reactionTab"
                     variant: "chip"
-                    fontPx: Theme.fontBodyLarge
+                    fontPx: Theme.fontBody
                     active: reactionPopup.tab === tabChip.modelData.emoji
                     text: (tabChip.modelData.emoji !== "" ? tabChip.modelData.emoji : I18n.t("Tất cả", "All")) + " " + tabChip.modelData.count
                     onClicked: reactionPopup.tabSelected(tabChip.modelData.emoji)
@@ -100,7 +100,7 @@ ZPopupMenu {
             visible: !reactionPopup.view.known
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontBodyLarge
+            font.pixelSize: Theme.fontBody
             text: I18n.t("Chưa có danh sách người thả cảm xúc cho tin nhắn này (chỉ có với cảm xúc nhận được khi Zalos đang chạy).",
                          "Who reacted is not known for this message (only reactions received while Zalos is running).")
         }
@@ -133,8 +133,8 @@ ZPopupMenu {
                 personName: personRow.modelData.name
                 title: personRow.modelData.name + (personRow.modelData.isMe ? I18n.t(" (Bạn)", " (You)") : "")
                 note: personRow.modelData.isMe ? "" : personRow.reactionText
-                titlePixelSize: Theme.fontBodyLarge
-                notePixelSize: Theme.fontBodyLarge
+                titlePixelSize: Theme.fontBody
+                notePixelSize: Theme.fontBody
                 trailingWidth: ownReaction.width
                 onClicked: {
                     if (personRow.modelData.isMe) return;
@@ -155,14 +155,13 @@ ZPopupMenu {
                         spacing: personRow.itemSpacing
                         ZButton {
                             variant: "secondary"
-                            fontPx: Theme.fontBodyLarge
+                            fontPx: Theme.fontBody
                             text: I18n.t("Gỡ", "Remove")
                             onClicked: ZaloClient.reactionBoard.removeMine(reactionPopup.messageId)
                         }
                         ZText {
                             anchors.verticalCenter: ownRow.verticalCenter
                             text: personRow.reactionText
-                            font.pixelSize: Theme.fontBodyLarge
                             color: ThemeManager.secondaryTextColor
                         }
                     }

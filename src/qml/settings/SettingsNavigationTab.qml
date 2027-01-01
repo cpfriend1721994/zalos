@@ -67,7 +67,7 @@ ColumnLayout {
             ZText {
                 Layout.fillWidth: true
                 text: tile.label
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 font.weight: tile.selected ? Font.DemiBold : Font.Normal
                 wrapMode: Text.WordWrap
             }

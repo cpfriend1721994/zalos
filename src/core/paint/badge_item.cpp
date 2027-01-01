@@ -16,7 +16,7 @@ BadgeItem::BadgeItem(QQuickItem* parent) : DrawnItem(parent) {
 }
 
 int BadgeItem::fontPixelSize() const {
-    return m_fontPixelSize > 0 ? m_fontPixelSize : ScenePaint::fontPx(11, 8);
+    return m_fontPixelSize > 0 ? m_fontPixelSize : ScenePaint::textPx(TextRole::Caption);
 }
 
 QString BadgeItem::label(int count) {

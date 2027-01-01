@@ -37,7 +37,6 @@ Rectangle {
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Danh sách ghim (%1)", "Pinboard (%1)").arg(ZaloClient.pins.pins.length)
-                    font.pixelSize: Theme.fontBodyLarge
                     font.weight: Font.DemiBold
                 }
                 PinListToggle {

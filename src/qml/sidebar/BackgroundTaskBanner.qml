@@ -45,7 +45,7 @@ Rectangle {
                 objectName: "backgroundTaskTitle"
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold
                 text: banner.phoneActive
                       ? (banner.phoneState === 1
@@ -73,7 +73,7 @@ Rectangle {
             value: Math.max(0.02, banner.fraction)
         }
 
-        ZCaption {
+        ZHint {
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: I18n.t("Bạn vẫn dùng Zalos bình thường được. Bấm để xem chi tiết.",

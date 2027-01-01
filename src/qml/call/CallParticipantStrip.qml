@@ -72,7 +72,7 @@ Row {
                 visible: partCol.memberState !== "incall"
                 anchors.horizontalCenter: partCol.horizontalCenter
                 text: I18n.t("Chưa vào", "Not joined")
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 color: "#FF9500"
                 width: 56
                 horizontalAlignment: Text.AlignHCenter

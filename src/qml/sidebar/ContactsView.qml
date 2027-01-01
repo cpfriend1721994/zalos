@@ -153,7 +153,7 @@ Rectangle {
                             startInset: Theme.dp8
                             endInset: Theme.dp8
                             placeholderText: I18n.t("Tìm kiếm", "Search")
-                            font.pixelSize: Theme.fontSmall
+                            font.pixelSize: Theme.fontCaption
                             onSearchRequested: function(query: string): void { ZaloClient.contactModel.setSearchFilter(query); }
                             Component.onCompleted: compactSearchField.text = ZaloClient.contactModel.searchQuery
                         }
@@ -303,7 +303,7 @@ Rectangle {
                             memberAvatars: contactRow.isGroup ? ZaloClient.groupComposite(contactRow.id, contactRow.memberCount) : ZaloClient.social.noMembers
                             showStatusDot: true
                             title: contactRow.name
-                            titlePixelSize: Theme.fontBodyLarge
+                            titlePixelSize: Theme.fontBody
                             detail: contactRow.isInvite ? contactRow.subtitle
                                     : (contactRow.isGroup && contactRow.memberCount > 0 ? contactRow.memberCount + I18n.t(" thành viên", " members") : "")
                             detailLines: contactRow.isInvite ? 2 : 1

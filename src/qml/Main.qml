@@ -478,7 +478,6 @@ Window {
                 width: Math.min(implicitWidth, noticeBox.width - Theme.dp32)
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: Theme.fontSmall
             }
         }
     }

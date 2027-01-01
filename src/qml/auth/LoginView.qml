@@ -52,7 +52,7 @@ Rectangle {
         id: languageLink
         required property string code
         readonly property bool current: I18n.currentLanguage === languageLink.code
-        font.pixelSize: Theme.fontSmall
+        font.pixelSize: Theme.fontCaption
         font.weight: languageLink.current ? Font.DemiBold : Font.Normal
         color: languageLink.current ? Theme.zaloBlue : ThemeManager.secondaryTextColor
 
@@ -145,7 +145,7 @@ Rectangle {
                             wrapMode: Text.WordWrap
                             text: I18n.t("Đăng nhập qua mã QR", "Sign in with QR code")
                             font.weight: Font.DemiBold
-                            font.pixelSize: Theme.fontSubtitle
+                            font.pixelSize: Theme.fontTitle
                         }
 
                         ColumnLayout {
@@ -276,7 +276,7 @@ Rectangle {
                                                     horizontalAlignment: Text.AlignHCenter
                                                     wrapMode: Text.WordWrap
                                                     text: I18n.t("Mã QR đã hết hạn", "QR code expired")
-                                                    font.pixelSize: Theme.fontSmall
+                                                    font.pixelSize: Theme.fontCaption
                                                     font.weight: Font.DemiBold
                                                     color: Theme.badgeRed
                                                 }
@@ -348,7 +348,6 @@ Rectangle {
                                         horizontalAlignment: Text.AlignHCenter
                                         elide: Text.ElideRight
                                         text: ZaloClient.qrLogin.scannedUserName
-                                        font.pixelSize: Theme.fontBodyLarge
                                         font.weight: Font.DemiBold
                                     }
 
@@ -382,7 +381,7 @@ Rectangle {
                     }
                 }
 
-                ZCaption {
+                ZHint {
                     objectName: "loginVersion"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
@@ -429,7 +428,7 @@ Rectangle {
                 text: ZaloClient.loginStatusMessage !== ""
                       ? ZaloClient.loginStatusMessage
                       : I18n.t("Đang xác thực tài khoản...", "Verifying your account...")
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold
                 color: ZaloClient.hasLoginError ? Theme.badgeRed : Theme.zaloBlueTonalText
             }

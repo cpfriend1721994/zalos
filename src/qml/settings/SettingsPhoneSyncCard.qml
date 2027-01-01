@@ -60,7 +60,7 @@ Rectangle {
                            : (phoneSync.active ? I18n.t("Đang đồng bộ…", "Syncing…")
                                                : I18n.t("Đồng bộ từ điện thoại", "Sync from phone")))
                     wrapMode: Text.WordWrap
-                    font.pixelSize: Theme.fontSubtitle
+                    font.pixelSize: Theme.fontTitle
                     font.weight: Font.DemiBold
                 }
 

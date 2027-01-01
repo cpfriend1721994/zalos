@@ -31,7 +31,7 @@ SettingsGroupCard {
                 objectName: "cacheTotalText"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                font.pixelSize: Theme.fontHero
+                font.pixelSize: Theme.fontDisplay
                 font.weight: Font.DemiBold
                 text: ZaloClient.storage.formatBytes(ZaloClient.storage.cacheTotalBytes)
             }

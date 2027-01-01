@@ -28,11 +28,11 @@ constexpr int kNoteGap = 5;
 PersonRowItem::PersonRowItem(QQuickItem* parent) : PressableItem(parent) {}
 
 QFont PersonRowItem::titleFont() const {
-    return ScenePaint::uiFont(m_titlePixelSize > 0 ? m_titlePixelSize : ScenePaint::fontPx(13, 10), m_titleBold ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::uiFont(m_titlePixelSize > 0 ? m_titlePixelSize : ScenePaint::textPx(TextRole::Body), m_titleBold ? QFont::DemiBold : QFont::Normal);
 }
 
 QFont PersonRowItem::noteFont() const {
-    return ScenePaint::uiFont(m_notePixelSize > 0 ? m_notePixelSize : ScenePaint::fontPx(11, 8));
+    return ScenePaint::uiFont(m_notePixelSize > 0 ? m_notePixelSize : ScenePaint::textPx(TextRole::Caption));
 }
 
 void PersonRowItem::setInteractive(bool interactive) {
@@ -94,7 +94,7 @@ void PersonRowItem::measure() {
     if (m_detail.isEmpty()) {
         m_detailBlock.clear();
     } else {
-        m_detailBlock.setPlain(m_detail, ScenePaint::uiFont(m_detailPixelSize > 0 ? m_detailPixelSize : ScenePaint::fontPx(12, 9)), m_detailLines);
+        m_detailBlock.setPlain(m_detail, ScenePaint::uiFont(m_detailPixelSize > 0 ? m_detailPixelSize : ScenePaint::textPx(TextRole::Caption)), m_detailLines);
         m_detailBlock.fit(qMax(1.0, right - x));
         textHeight += m_lineSpacing + m_detailBlock.height();
     }

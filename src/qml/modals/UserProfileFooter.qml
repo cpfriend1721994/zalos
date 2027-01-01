@@ -24,7 +24,7 @@ RowLayout {
         hoverColor: ThemeManager.inputFillHoverColor
         iconSize: 14
         iconColor: ThemeManager.secondaryTextColor
-        fontPx: Theme.fontSmall
+        fontPx: Theme.fontCaption
         fontWeight: Font.Medium
         Accessible.name: footerBtn.tooltip
         tooltipDelay: 400

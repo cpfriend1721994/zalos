@@ -53,11 +53,11 @@ ZPopup {
             Layout.fillWidth: true
             onTextChanged: ZaloClient.composer.followMentionCopy(scheduleContentInput.text, scheduleContentInput.cursorPosition)
             placeholderText: I18n.t("Nội dung tin nhắn...", "Message...")
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             placeholderTextColor: ThemeManager.secondaryTextColor
         }
 
-        ZCaption {
+        ZHint {
             text: I18n.t("Gửi lúc:", "Send at:")
         }
 
@@ -91,7 +91,7 @@ ZPopup {
             }
         }
 
-        ZCaption {
+        ZHint {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             text: I18n.t("Tin nhắn được gửi từ máy này, nên Zalos cần đang mở và đăng nhập vào thời điểm đó.",

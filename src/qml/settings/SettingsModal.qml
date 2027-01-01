@@ -144,7 +144,7 @@ Item {
                     height: contentFrame.headerHeight
                     verticalAlignment: Text.AlignVCenter
                     text: I18n.t("Cài đặt", "Settings")
-                    font.pixelSize: Theme.fontTitleLarge
+                    font.pixelSize: Theme.fontHeadline
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }

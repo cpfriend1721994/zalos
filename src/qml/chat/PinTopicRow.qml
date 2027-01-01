@@ -61,7 +61,7 @@ ZTile {
                     Layout.maximumWidth: 160
                     text: topicRow.senderName !== "" ? topicRow.senderName + ":" : ""
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     color: topicRow.subtleColor
                 }
                 Rectangle {
@@ -97,7 +97,7 @@ ZTile {
                     text: ZaloClient.pins.topicText(topicView.title, topicView.msgType, I18n.currentLanguage === "en")
                     maximumLineCount: 1
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     color: topicRow.subtleColor
                 }
             }

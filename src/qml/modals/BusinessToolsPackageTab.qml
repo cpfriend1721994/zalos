@@ -56,7 +56,7 @@ Flickable {
                     titlePx: Theme.fontTitle
                     titleColor: pkgTab.pkgActive ? Theme.textOnColor : ThemeManager.textColor
                     detail: ZaloClient.business.packageSubtitle
-                    detailPx: Theme.fontSmall
+                    detailPx: Theme.fontCaption
                     detailColor: pkgTab.pkgActive ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
                 }
             }
@@ -97,7 +97,6 @@ Flickable {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: benefitRow.label
-                    font.pixelSize: Theme.fontSmall
                 }
             }
 

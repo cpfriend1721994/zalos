@@ -72,7 +72,6 @@ ZSurface {
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Tự động điều chỉnh", "Automatic gain")
-                    font.pixelSize: Theme.fontSmall
                 }
                 ZSwitch {
                     objectName: "callMicModeToggle"
@@ -87,7 +86,6 @@ ZSurface {
                 ZText {
                     Layout.fillWidth: true
                     text: I18n.t("Khử tiếng ồn", "Noise suppression")
-                    font.pixelSize: Theme.fontSmall
                 }
                 ZSwitch {
                     objectName: "callNoiseSuppressionToggle"
@@ -97,7 +95,7 @@ ZSurface {
                 }
             }
 
-            ZCaption {
+            ZHint {
                 objectName: "callNoiseSuppressionHint"
                 visible: !ZaloClient.calls.devices.noiseSuppressionAvailable
                 Layout.fillWidth: true
@@ -109,7 +107,7 @@ ZSurface {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.dp4
                 spacing: Theme.dp8
-                ZCaption {
+                ZHint {
                     Layout.fillWidth: true
                     text: I18n.t("Âm lượng micro", "Microphone volume")
                 }

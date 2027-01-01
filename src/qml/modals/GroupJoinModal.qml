@@ -60,7 +60,7 @@ ZModal {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: root.preview.error
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 color: Theme.badgeRed
             }
 

@@ -48,7 +48,6 @@ ZModal {
     component SectionTitle: ZText {
         Layout.fillWidth: true
         Layout.topMargin: Theme.dp2
-        font.pixelSize: Theme.fontBodyLarge
         font.weight: Font.DemiBold
     }
 

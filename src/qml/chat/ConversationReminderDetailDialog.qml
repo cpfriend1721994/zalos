@@ -127,7 +127,7 @@ ZDialog {
         }
     }
 
-    ZCaption {
+    ZHint {
         Layout.fillWidth: true
         visible: reminderDetailDialog.reminderDetail.loading
         text: I18n.t("Đang tải…", "Loading…")
@@ -188,7 +188,7 @@ ZDialog {
         }
     }
 
-    component ReminderGroupLabel: ZCaption {
+    component ReminderGroupLabel: ZHint {
         Layout.fillWidth: true
         Layout.preferredHeight: Theme.dp26
         verticalAlignment: Text.AlignVCenter

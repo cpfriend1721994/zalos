@@ -12,7 +12,7 @@ ZDialog {
     width: Math.min(Theme.dp(360), root.overlayItem ? root.overlayItem.width - Theme.dp32 : Theme.dp(360))
     height: Math.min(root.implicitHeight, root.overlayItem ? root.overlayItem.height - Theme.dp24 : Theme.dp(485))
     title: I18n.t("Nội dung chỉ mở được trong ứng dụng Zalo", "This content opens only in the Zalo app")
-    titlePixelSize: Theme.fontSubtitle
+    titlePixelSize: Theme.fontTitle
     showClose: false
     padding: Theme.dp20
     contentSpacing: 12

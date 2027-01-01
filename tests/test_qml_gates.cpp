@@ -90,7 +90,10 @@ void TestQmlGates::qmlStyle() {
     const QRegularExpression colorBinding(QStringLiteral(R"re((?<![\w.])color:)re"));
     const QRegularExpression clearToken(QStringLiteral(R"re(ThemeManager\.(\w+)ClearColor\b)re"));
     const QRegularExpression colorToken(QStringLiteral(R"re(\b(?:ThemeManager|Theme)\.(\w+)\b|\b\w+\.(hover)Color\(\))re"));
-    const QRegularExpression fontLiteral(QStringLiteral(R"re(pixelSize:\s*[0-9])re"));
+    const QRegularExpression textSizeBinding(QStringLiteral(R"re(\b(?:font\.pixelSize|fontPx|\w+Px|\w*[pP]ixelSize|textSize|titleSize|fontSize):\s*([^;}]+))re"));
+    const QRegularExpression textSizeSource(QStringLiteral(R"re(Theme\.font[A-Z]\w+|\b\w+\.(?:font\.pixelSize|textSize|titleSize|titlePixelSize|fontSize)\b)re"));
+    const QRegularExpression textWeight(QStringLiteral(R"re(\bFont\.(?:Thin|ExtraLight|Light|Bold|ExtraBold|Black)\b|\bfont\.(?:bold|pointSize|pointSizeF|styleName|letterSpacing)\s*:)re"));
+    const QSet<QString> miniatureFiles{QStringLiteral("settings/SettingsChatPreview.qml"), QStringLiteral("settings/SettingsChatTab.qml")};
     const QRegularExpression roundedOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?ZRoundedImage\s*\{\s*$)re"));
     const QRegularExpression editOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(TextEdit|TextInput|T\.TextField|T\.TextArea)\s*\{\s*$)re"));
     const QRegularExpression textOpen(QStringLiteral(R"re(^\s*(?:[\w.]+:\s*)?(Text|TextEdit|TextInput)\s*\{\s*$)re"));
@@ -267,8 +270,13 @@ void TestQmlGates::qmlStyle() {
                     errors << QStringLiteral("%1: R20 Text/TextEdit/TextInput missing font.family or font:").arg(where);
             }
 
-            if (base != QLatin1String("Theme.qml") && fontLiteral.match(line).hasMatch())
-                errors << QStringLiteral("%1: R11 literal font.pixelSize (use a Theme.font* token)").arg(where);
+            if (!miniatureFiles.contains(name)) {
+                const auto size = textSizeBinding.match(line);
+                if (size.hasMatch() && !textSizeSource.match(size.captured(1)).hasMatch())
+                    errors << QStringLiteral("%1: R11 text size %2 is not a text role (use a Theme.font* token)").arg(where, size.captured(1).trimmed());
+            }
+            if (textWeight.match(line).hasMatch())
+                errors << QStringLiteral("%1: R27 text weight outside Normal/Medium/DemiBold, or a style set by hand").arg(where);
         }
     }
 
@@ -558,6 +566,12 @@ void TestQmlGates::cppInvariants() {
     const QRegularExpression leakedCookieRe(QStringLiteral(R"re(\b(zpw_sek|zpsid)=[A-Za-z0-9._+/=-]{8,})re"));
     const QRegularExpression absHomeRe(QStringLiteral("/home/nnmt"));
     const QRegularExpression glibcxx20Re(QStringLiteral(R"re(#\s*include\s*<format>|\bstd::chrono::tzdb\b)re"));
+    const QRegularExpression handmadeFontRe(QStringLiteral(R"re(\bset(?:PixelSize|PointSizeF?|Bold|StyleName)\(|\buiFont\(\s*\d|\bscaledTextPx\(\s*\{|\btextPx\(\s*\{)re"));
+    const QSet<QString> fontOwners{
+        QStringLiteral("src/core/paint/scene_paint.cpp"), QStringLiteral("src/core/platform/theme_fonts.cpp"),
+        QStringLiteral("src/core/platform/qr_image_provider.cpp"), QStringLiteral("src/core/platform/system_tray_icon.cpp"),
+        QStringLiteral("src/core/platform/screenshot_annotations.cpp"), QStringLiteral("src/core/views/annotation_canvas_item.cpp"),
+        QStringLiteral("src/core/views/chat_reaction_views.cpp")};
     const QRegularExpression unsafePaletteRe(QStringLiteral(R"re(QPalette::(Light|Midlight|Mid|Dark|Shadow|BrightText)\b)re"));
     const QRegularExpression rawNamRe(QStringLiteral(
         R"re(\bnew\s+QNetworkAccessManager\b|make_(unique|shared)<QNetworkAccessManager>|\bQNetworkAccessManager\s+[A-Za-z_]\w*\s*[;({])re"));
@@ -587,6 +601,8 @@ void TestQmlGates::cppInvariants() {
                 errors << QStringLiteral("%1: C5 hardcoded home path or raw session cookie").arg(where);
             if (unsafePaletteRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: C7 unsafe QPalette role (use surface/border/text roles)").arg(where);
+            if (!fontOwners.contains(rel) && handmadeFontRe.match(line).hasMatch())
+                errors << QStringLiteral("%1: C9 font set by hand (use ScenePaint::textFont with a TextRole)").arg(where);
             if (rawNamRe.match(line).hasMatch())
                 errors << QStringLiteral("%1: C8 raw QNetworkAccessManager (use Network::SafeNetworkAccessManager)").arg(where);
         }

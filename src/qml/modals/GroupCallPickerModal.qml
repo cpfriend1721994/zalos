@@ -77,7 +77,7 @@ ZModal {
         searchCornerRadius: Theme.dp8
         searchFillColor: ThemeManager.hoverColor
         searchIdleBorderColor: ThemeManager.borderColor
-        searchFontPixelSize: Theme.fontSmall
+        searchFontPixelSize: Theme.fontCaption
         searchPlaceholder: I18n.t("Tìm thành viên theo tên", "Search members by name")
         searchPlaceholderTextColor: ThemeManager.secondaryTextColor
         listPreferredHeight: root.visibleRows * picker.rowHeight + (root.visibleRows - 1) * picker.listSpacing

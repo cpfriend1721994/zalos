@@ -1,5 +1,6 @@
 #include "test_system_chat_support.h"
 #include "core/platform/system_tray.h"
+#include "core/platform/type_scale.h"
 #include "core/network/user_profile.h"
 #include "core/platform/app_lock.h"
 #include "core/network/app_preferences.h"
@@ -455,7 +456,7 @@ private slots:
                 qInfo("settings window at %d%% with background %s: %.0f px, %.0f px spare", scale, background, height, spare);
                 QVERIFY2(spare <= 1.0, qPrintable(QStringLiteral("%1 px left under the longest tab at %2%").arg(spare).arg(scale)));
                 QCOMPARE(find("mapProviderCombo")->property("font").value<QFont>().pixelSize(),
-                         qRound(13 * scale / 100.0));
+                         Zalos::Core::Platform::scaledTextPx(Zalos::Core::Platform::TextRole::Body, scale / 100.0));
                 if (scale == 100 && plainHeight == 0) plainHeight = height;
                 if (scale == 150 && QLatin1String(background) == QLatin1String("none"))
                     QVERIFY(qAbs(height - plainHeight * 1.5) <= plainHeight * 0.05);

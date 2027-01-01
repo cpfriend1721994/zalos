@@ -90,7 +90,7 @@ ColumnLayout {
             Layout.maximumWidth: 160
             text: root.actor
             elide: Text.ElideRight
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
         }
 
@@ -144,7 +144,7 @@ ColumnLayout {
                 wrapMode: Text.Wrap
                 maximumLineCount: 4
                 elide: Text.ElideRight
-                font.pixelSize: Theme.fontSubtitle
+                font.pixelSize: Theme.fontTitle
                 font.weight: Font.DemiBold
             }
 

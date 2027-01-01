@@ -67,7 +67,7 @@ Rectangle {
                     wrapMode: Text.WordWrap
                     text: I18n.t("Tỉ lệ giao diện", "Interface scale")
                 }
-                ZCaption {
+                ZHint {
                     objectName: "interfaceScaleHint"
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
@@ -80,7 +80,7 @@ Rectangle {
                 id: scalePillMetrics
                 font.family: Theme.fontFamily
                 font.weight: Font.DemiBold
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 text: "150%"
             }
 
@@ -88,7 +88,7 @@ Rectangle {
                 Layout.preferredWidth: Math.ceil(scalePillMetrics.advanceWidth) + Theme.dp16
                 Layout.preferredHeight: Theme.dp24
                 text: Math.round(scaleSlider.value) + "%"
-                textSize: Theme.fontSmall
+                textSize: Theme.fontCaption
             }
 
             ZButton {

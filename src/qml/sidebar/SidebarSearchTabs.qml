@@ -36,7 +36,7 @@ TabStrip {
                 anchors.verticalCenter: stabRow.verticalCenter
                 text: stab.title
                 font.weight: stab.selected ? Font.DemiBold : Font.Normal
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
                 color: stab.selected ? Theme.zaloBlueTonalText : ThemeManager.secondaryTextColor
             }
 
@@ -52,7 +52,7 @@ TabStrip {
                     id: stabHitText
                     anchors.centerIn: parent
                     text: TextUtils.numberText(stab.hits)
-                    font.pixelSize: Theme.fontMicro
+                    font.pixelSize: Theme.fontBadge
                     font.weight: Font.DemiBold
                     color: stab.selected ? Theme.textOnColor : ThemeManager.secondaryTextColor
                 }

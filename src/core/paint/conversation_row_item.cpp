@@ -30,7 +30,7 @@ namespace {
 constexpr int kConversationSideMargin = 12;
 constexpr int kConversationColumnSpacing = 12;
 constexpr int kTitleSpacing = 5;
-constexpr int kLineSpacing = 4;
+constexpr int kLineSpacing = 2;
 constexpr int kLayerFadeMs = 130;
 constexpr int kBadgePopMs = 180;
 constexpr int kConversationSwipeMs = 160;
@@ -298,15 +298,15 @@ qreal ConversationRowItem::badgeScale() const {
 }
 
 QFont ConversationRowItem::titleFont() const {
-    return ScenePaint::uiFont(ScenePaint::fontPx(14, 11), m_data.unreadCount > 0 ? QFont::DemiBold : QFont::Normal);
+    return ScenePaint::textFont(TextRole::Body, m_data.unreadCount > 0 ? QFont::DemiBold : QFont::Medium);
 }
 
 QFont ConversationRowItem::timeFont() const {
-    return ScenePaint::uiFont(ScenePaint::fontPx(11, 8));
+    return ScenePaint::textFont(TextRole::Caption);
 }
 
 QFont ConversationRowItem::subtitleFont() const {
-    QFont font = ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
+    QFont font = ScenePaint::textFont(TextRole::Body);
     font.setItalic(m_data.isTyping);
     return font;
 }
@@ -320,7 +320,7 @@ QColor ConversationRowItem::tagFill() const {
 ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
     Parts parts;
     const int titleHeight = ScenePaint::dp(20);
-    const int subtitleHeight = ScenePaint::dp(18);
+    const int subtitleHeight = ScenePaint::dp(20);
     const int gap = ScenePaint::dp(6);
     const auto middle = [](qreal top, qreal available, qreal size) { return top + qRound((available - size) / 2.0); };
 
@@ -354,7 +354,7 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
         return box;
     };
     if (m_data.unreadCount > 0) {
-        const QSizeF badge = BadgeItem::sizeFor(m_data.unreadCount, 20.0, 5.0, ScenePaint::uiFont(ScenePaint::fontPx(11, 8), QFont::DemiBold));
+        const QSizeF badge = BadgeItem::sizeFor(m_data.unreadCount, 20.0, 5.0, ScenePaint::textFont(TextRole::Caption, QFont::DemiBold));
         parts.unreadBadge = takeBox(badge.width(), badge.height());
         if (m_data.hasUnreadMention) parts.mentionBadge = takeBox(ScenePaint::dp(20), ScenePaint::dp(20));
     }
@@ -365,7 +365,7 @@ ConversationRowItem::Parts ConversationRowItem::layoutParts() const {
     if (!m_data.tag.isEmpty() && m_labelStyle == QLatin1String("pill")) {
         const int inset = ScenePaint::dp(8);
         const int widest = ScenePaint::dp(96);
-        const ScenePaint::TextLine text(m_data.tag, ScenePaint::uiFont(ScenePaint::fontPx(9, 8), QFont::DemiBold), widest - inset);
+        const ScenePaint::TextLine text(m_data.tag, ScenePaint::textFont(TextRole::Badge, QFont::DemiBold), widest - inset);
         parts.tagNaturalWidth = text.naturalWidth();
         parts.tagElided = text.elided();
         parts.tagPill = takeBox(qMin<qreal>(text.naturalWidth() + inset, widest), ScenePaint::dp(16));
@@ -391,7 +391,7 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
                         parts.subtitle.topLeft(), m_subtitleColor);
     if (!parts.tagPill.isEmpty()) {
         ScenePaint::addBox(root, window(), parts.tagPill, {.fill = tagFill(), .radius = qreal(ScenePaint::dp(3))}, dpr);
-        const ScenePaint::TextLine text(m_data.tag, ScenePaint::uiFont(ScenePaint::fontPx(9, 8), QFont::DemiBold),
+        const ScenePaint::TextLine text(m_data.tag, ScenePaint::textFont(TextRole::Badge, QFont::DemiBold),
                                         parts.tagPill.width() - ScenePaint::dp(8));
         ScenePaint::addText(root, window(), text, ScenePaint::centered(parts.tagPill, QSizeF(text.width(), text.height())), Qt::white);
     }
@@ -400,7 +400,7 @@ void ConversationRowItem::paintContent(QSGNode* root, const Parts& parts, qreal 
     if (!parts.labelIcon.isEmpty()) ScenePaint::addIcon(root, window(), QStringLiteral("label"), tagFill(), parts.labelIcon, dpr);
     if (!parts.mentionBadge.isEmpty()) {
         ScenePaint::addBox(root, window(), parts.mentionBadge, {.fill = accent, .radius = parts.mentionBadge.width() / 2.0}, dpr);
-        const ScenePaint::TextLine text(QStringLiteral("@"), ScenePaint::uiFont(ScenePaint::fontPx(12, 9), QFont::DemiBold));
+        const ScenePaint::TextLine text(QStringLiteral("@"), ScenePaint::textFont(TextRole::Caption, QFont::DemiBold));
         ScenePaint::addText(root, window(), text, ScenePaint::centered(parts.mentionBadge, QSizeF(text.width(), text.height())), Qt::white);
     }
 }
@@ -468,7 +468,7 @@ QSGNode* ConversationRowItem::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeD
         if (!root->badge) {
             root->badge = new QSGTransformNode;
             BadgeItem::paint(root->badge, window(), box, m_data.unreadCount,
-                             ScenePaint::uiFont(ScenePaint::fontPx(11, 8), QFont::DemiBold), dpr);
+                             ScenePaint::textFont(TextRole::Caption, QFont::DemiBold), dpr);
             root->appendChildNode(root->badge);
         }
         QMatrix4x4 pop;

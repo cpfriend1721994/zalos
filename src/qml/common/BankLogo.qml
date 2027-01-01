@@ -43,7 +43,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             font.capitalization: Font.AllUppercase
-            font.pixelSize: Math.max(Theme.fontTiny, root.size * 0.34)
+            font.pixelSize: Math.max(Theme.fontBadge, root.size * 0.34)
             font.weight: Font.DemiBold
             color: "#1B2A4A"
         }

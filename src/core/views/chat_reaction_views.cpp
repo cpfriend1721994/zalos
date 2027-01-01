@@ -1,6 +1,7 @@
 #include "views/chat_reaction_views.h"
 
 #include "platform/theme_manager.h"
+#include "platform/type_scale.h"
 
 #include <QDateTime>
 #include <QFont>
@@ -12,7 +13,6 @@ namespace Zalos::Core::Views {
 namespace {
 
 constexpr double kReopenGuardMs = 300.0;
-constexpr int kChatTextPx = 14;
 
 QFontMetricsF chatTextMetrics() {
     QFont font;
@@ -22,7 +22,7 @@ QFontMetricsF chatTextMetrics() {
         font.setFamily(family.isEmpty() ? theme->appFontFamily() : family);
         scale = theme->uiScale();
     }
-    font.setPixelSize(qMax(11, qRound(kChatTextPx * scale)));
+    font.setPixelSize(Platform::scaledTextPx(Platform::TextRole::Body, scale));
     return QFontMetricsF(font);
 }
 

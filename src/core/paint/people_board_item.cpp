@@ -21,7 +21,7 @@ using Platform::ThemeManager;
 
 namespace {
 
-constexpr int kPersonCellWidth = 84;
+constexpr int kPersonCellWidth = 96;
 constexpr int kCellAvatar = 52;
 constexpr int kCellPad = 8;
 constexpr int kDismissBox = 20;
@@ -29,9 +29,9 @@ constexpr int kDismissIcon = 12;
 constexpr int kSectionGap = 16;
 constexpr int kHeadingGap = 4;
 
-QFont cellNameFont() { return ScenePaint::uiFont(ScenePaint::fontPx(12, 9)); }
-QFont cellDetailFont() { return ScenePaint::uiFont(ScenePaint::fontPx(11, 8)); }
-QFont headingFont() { return ScenePaint::uiFont(ScenePaint::fontPx(14, 11), QFont::DemiBold); }
+QFont cellNameFont() { return ScenePaint::textFont(TextRole::Caption); }
+QFont cellDetailFont() { return ScenePaint::textFont(TextRole::Caption); }
+QFont headingFont() { return ScenePaint::textFont(TextRole::Body, QFont::DemiBold); }
 
 void addCellText(QSGNode* parent, QQuickWindow* window, const QString& text, const QFont& font, const QRectF& area, const QColor& color) {
     if (text.isEmpty()) return;

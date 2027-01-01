@@ -1,5 +1,6 @@
 #include "theme_manager.h"
 #include "theme_manager_p.h"
+#include "type_scale.h"
 #include "base/app_settings.h"
 
 #include <QGuiApplication>
@@ -78,11 +79,12 @@ void ThemeManager::setSystemFontFamily(const QString& family) {
     if (m_systemFontFamily != family && !family.isEmpty()) {
         m_systemFontFamily = family;
         applyEmojiFallbackToFamily(m_systemFontFamily);
-        QFont font = QGuiApplication::font();
         const QString fallback = fallbackUiFamily();
         QStringList families{m_systemFontFamily};
         if (!fallback.isEmpty() && fallback.compare(m_systemFontFamily, Qt::CaseInsensitive) != 0) families << fallback;
-        font.setFamilies(families);
+        QFont font(families);
+        font.setPixelSize(textSize(TextRole::Body).px);
+        font.setHintingPreference(QFont::PreferVerticalHinting);
         QGuiApplication::setFont(font);
         emit systemFontFamilyChanged(m_systemFontFamily);
     }
@@ -184,15 +186,14 @@ QString ThemeManager::fallbackUiFamily() {
         family = installed;
         return family;
     }
-    const QString path = findBundledFontPath(QStringLiteral("NotoSans-VF.ttf"));
-    if (!path.isEmpty()) {
-        const int id = QFontDatabase::addApplicationFont(path);
+    for (const QLatin1String file : {QLatin1String("NotoSans-VF.ttf"), QLatin1String("NotoSans-Medium.ttf"),
+                                     QLatin1String("NotoSans-SemiBold.ttf"), QLatin1String("NotoSans-Bold.ttf")}) {
+        const QString path = findBundledFontPath(file);
+        const int id = path.isEmpty() ? -1 : QFontDatabase::addApplicationFont(path);
         const QStringList families = id >= 0 ? QFontDatabase::applicationFontFamilies(id) : QStringList();
-        if (!families.isEmpty()) {
-            family = families.first();
-            return family;
-        }
+        if (family.isEmpty() && !families.isEmpty()) family = families.first();
     }
+    if (!family.isEmpty()) return family;
     return QGuiApplication::font().family();
 }
 

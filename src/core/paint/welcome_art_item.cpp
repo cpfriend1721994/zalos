@@ -37,18 +37,16 @@ struct Spot {
 };
 
 struct Type {
-    int pixels{13};
-    int minimum{10};
+    TextRole role{TextRole::Body};
     QFont::Weight weight{QFont::DemiBold};
 };
 
-constexpr Type kTiny{10, 8};
-constexpr Type kCaption{11, 8};
-constexpr Type kBody{13, 10};
-constexpr Type kPlain{13, 10, QFont::Normal};
-constexpr Type kBodyLarge{14, 11};
-constexpr Type kTitle{16, 12};
-constexpr Type kTitleLarge{18, 13};
+constexpr Type kTiny{TextRole::Badge};
+constexpr Type kCaption{TextRole::Caption};
+constexpr Type kBody{};
+constexpr Type kPlain{TextRole::Body, QFont::Normal};
+constexpr Type kTitle{TextRole::Title};
+constexpr Type kHeadline{TextRole::Headline};
 
 struct Part {
     Kind kind{Kind::Box};
@@ -112,14 +110,14 @@ constexpr Part kFiles[] = {
     {.width = 150, .height = 120, .radius = 16, .fill = Tone::WarningSoft, .border = Tone::Warning, .borderWidth = 1.5},
     {.kind = Kind::Column, .host = 0, .members = 2, .gap = 8},
     {.icon = "clip", .iconSize = 36, .ink = Tone::Warning},
-    {.text = "1 GB", .type = kTitleLarge, .ink = Tone::WarningDeep},
+    {.text = "1 GB", .type = kHeadline, .ink = Tone::WarningDeep},
 };
 
 constexpr Part kQuickMessages[] = {
     {.width = 160, .height = 120, .radius = 16, .fill = Tone::Info, .border = Tone::Accent, .borderWidth = 1.5},
     {.kind = Kind::Column, .host = 0, .members = 2, .gap = 8},
     {.icon = "chat", .iconSize = 36},
-    {.words = Words::Label, .type = kBodyLarge, .textInset = 8},
+    {.words = Words::Label, .type = kBody, .textInset = 8},
 };
 
 constexpr Part kPrivacy[] = {
@@ -232,7 +230,7 @@ QColor colorOf(Tone tone) {
 }
 
 QFont fontOf(const Type& type) {
-    return ScenePaint::uiFont(ScenePaint::fontPx(type.pixels, type.minimum), type.weight);
+    return ScenePaint::textFont(type.role, type.weight);
 }
 
 qreal shift(int px) {

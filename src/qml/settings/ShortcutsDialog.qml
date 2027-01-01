@@ -46,7 +46,7 @@ ZModal {
             id: chipText
             anchors.centerIn: parent
             text: chip.label
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
         }
     }

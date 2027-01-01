@@ -32,7 +32,6 @@ Rectangle {
             id: recordingText
             readonly property int secs: Math.floor(ZaloClient.voiceRecorder.durationMs / 1000)
             text: Math.floor(recordingText.secs / 60) + ":" + (recordingText.secs % 60 < 10 ? "0" : "") + (recordingText.secs % 60)
-            font.pixelSize: Theme.fontBodyLarge
         }
         ZText {
             objectName: "recordingHint"

@@ -29,15 +29,14 @@ struct FolderMetrics {
     int dot;
     int pill;
     int pillPadding;
-    int pillFont;
-    int pillFontMinimum;
+    Platform::TextSize pillFont;
     int initialsMinimum;
     int initialsInset;
 };
 
-constexpr FolderMetrics kWideRail{12, 8, 10, 20, 20, 11, 16, 8, 9, 8, 11, 6};
-constexpr FolderMetrics kCompactRail{12, 4, 10, 20, 18, 11, 16, 8, 9, 8, 11, 6};
-constexpr FolderMetrics kPreview{6, 6, 6, 12, 11, 7, 10, 4, 7, 6, 9, 2};
+constexpr FolderMetrics kWideRail{12, 8, 10, 20, 20, 11, 16, 8, Platform::textSize(TextRole::Badge), 11, 6};
+constexpr FolderMetrics kCompactRail{12, 4, 10, 20, 18, 11, 16, 8, Platform::textSize(TextRole::Badge), 11, 6};
+constexpr FolderMetrics kPreview{6, 6, 6, 12, 11, 7, 10, 4, {7, 6}, 9, 2};
 
 const FolderMetrics& folderMetrics(int discSize) {
     return discSize >= kWideRailDisc ? kWideRail : discSize >= kRailDisc ? kCompactRail : kPreview;
@@ -215,7 +214,7 @@ void LabelFolderItem::paintFront(QSGNode* parent, qreal dpr) const {
 
     if (m_count > 0) {
         const ScenePaint::TextLine line(BadgeItem::label(m_count),
-                                        ScenePaint::uiFont(ScenePaint::fontPx(metrics.pillFont, metrics.pillFontMinimum), QFont::DemiBold));
+                                        ScenePaint::uiFont(ScenePaint::textPx(metrics.pillFont), QFont::DemiBold));
         const qreal pillHeight = ScenePaint::dp(metrics.pill);
         const qreal pillWidth = qMax(pillHeight, qreal(qCeil(line.width() + ScenePaint::dp(metrics.pillPadding))));
         const qreal overhang = ScenePaint::dp(2);

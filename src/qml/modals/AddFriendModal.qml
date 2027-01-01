@@ -80,7 +80,7 @@ ZModal {
                         selectedBorderColor: Theme.zaloBlue
                         selectedTextColor: Theme.zaloBlueTonalText
                         borderWidth: 1
-                        fontPx: Theme.fontSmall
+                        fontPx: Theme.fontCaption
                         boldWhenSelected: true
                         text: I18n.t(modePill.vi, modePill.en)
                         onClicked: {
@@ -143,7 +143,7 @@ ZModal {
                     anchors.margins: Theme.dp10
                     text: root.finder.error
                     color: Theme.badgeRed
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     wrapMode: Text.WordWrap
                 }
             }
@@ -258,7 +258,7 @@ ZModal {
                             ZTextPair {
                                 Layout.fillWidth: true
                                 title: root.finder.user.name
-                                titlePx: Theme.fontSubtitle
+                                titlePx: Theme.fontTitle
                                 titleColor: foundProfileMouse.containsMouse ? Theme.zaloBlue : ThemeManager.textColor
                                 detail: root.finder.user.isFriend
                                         ? I18n.t("Đã là bạn bè", "Already friends")
@@ -292,7 +292,7 @@ ZModal {
                         visible: root.finder.requestMessage !== ""
                         Layout.fillWidth: true
                         text: root.finder.requestMessage
-                        font.pixelSize: Theme.fontSmall
+                        font.pixelSize: Theme.fontCaption
                         color: root.finder.requestOk ? Theme.onlineGreen : Theme.badgeRed
                         wrapMode: Text.WordWrap
                     }

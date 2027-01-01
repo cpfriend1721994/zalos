@@ -159,7 +159,7 @@ ZModal {
                         anchors.margins: 10
                         text: texts.reason
                         wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontSmall
+                        font.pixelSize: Theme.fontCaption
                     }
                 }
 
@@ -299,7 +299,7 @@ ZModal {
                                 }
                                 ZPill {
                                     text: voterEntry.votes + " · " + voterEntry.percent + "%"
-                                    textSize: Theme.fontSmall
+                                    textSize: Theme.fontCaption
                                 }
                             }
                             ZProgressBar {

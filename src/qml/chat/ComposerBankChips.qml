@@ -46,7 +46,7 @@ Rectangle {
             titleColor: Theme.zaloBlueTonalText
             detail: bankChipBar.accountNumber
             detailPx: Theme.fontBody
-            detailWeight: Font.Bold
+            detailWeight: Font.DemiBold
             detailColor: ThemeManager.textColor
         }
 

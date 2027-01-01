@@ -1,5 +1,7 @@
 #pragma once
 
+#include "platform/type_scale.h"
+
 #include <QColor>
 #include <QFont>
 #include <QImage>
@@ -7,11 +9,19 @@
 #include <QString>
 #include <QTextLayout>
 
+#include <functional>
+
 class QQuickItem;
 class QQuickWindow;
 class QSGImageNode;
 class QSGNode;
 class QSGTextNode;
+
+namespace Zalos::Core::Paint {
+
+using Platform::TextRole;
+
+}
 
 namespace Zalos::Core::Paint::ScenePaint {
 
@@ -46,8 +56,11 @@ private:
 
 qreal uiScale();
 int dp(int px);
-int fontPx(int basePx, int minimumPx);
+int textPx(Platform::TextSize size);
+int textPx(Platform::TextRole role);
 QFont uiFont(int pixelSize, QFont::Weight weight = QFont::Normal);
+QFont textFont(Platform::TextRole role, QFont::Weight weight = QFont::Normal);
+void setFontProbeForTesting(std::function<void(const QFont&)> probe);
 qreal lineHeight(const QFont& font);
 qreal pixelRatio(const QQuickItem* item);
 bool nativeText();

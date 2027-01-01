@@ -93,6 +93,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %{_datadir}/metainfo/io.github.cpfriend1721994.zalos.metainfo.xml
 %{_datadir}/%{name}/fonts/TwemojiMozilla.ttf
 %{_datadir}/%{name}/fonts/NotoSans-VF.ttf
+%{_datadir}/%{name}/fonts/NotoSans-Medium.ttf
+%{_datadir}/%{name}/fonts/NotoSans-SemiBold.ttf
+%{_datadir}/%{name}/fonts/NotoSans-Bold.ttf
 %license %{_datadir}/%{name}/fonts/NotoSans-OFL.txt
 %license %{_datadir}/%{name}/fonts/TwemojiMozilla-CC-BY-4.0.txt
 

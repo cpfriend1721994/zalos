@@ -17,8 +17,8 @@ DrawnItem::Access TextPairItem::access() const {
 }
 
 void TextPairItem::measure() {
-    m_titleBlock.setPlain(m_title, ScenePaint::uiFont(m_titlePx > 0 ? m_titlePx : ScenePaint::fontPx(13, 10), QFont::Weight(m_titleWeight)), m_titleLines);
-    m_detailBlock.setPlain(m_detail, ScenePaint::uiFont(m_detailPx > 0 ? m_detailPx : ScenePaint::fontPx(11, 8), QFont::Weight(m_detailWeight)), m_detailLines);
+    m_titleBlock.setPlain(m_title, ScenePaint::uiFont(m_titlePx > 0 ? m_titlePx : ScenePaint::textPx(TextRole::Body), QFont::Weight(m_titleWeight)), m_titleLines);
+    m_detailBlock.setPlain(m_detail, ScenePaint::uiFont(m_detailPx > 0 ? m_detailPx : ScenePaint::textPx(TextRole::Caption), QFont::Weight(m_detailWeight)), m_detailLines);
     const qreal natural = qMax(m_titleBlock.naturalWidth(), m_detailBlock.naturalWidth());
     const qreal room = width() > 0.0 ? width() : natural;
     m_titleBlock.fit(room);

@@ -104,7 +104,7 @@ Item {
                         font.pixelSize: modal.titleSize
                     }
 
-                    ZCaption {
+                    ZHint {
                         visible: modal.subtitle !== ""
                         Layout.fillWidth: true
                         text: modal.subtitle

@@ -123,7 +123,7 @@ ColumnLayout {
         }
     }
 
-    ZCaption {
+    ZHint {
         id: countLabel
         objectName: picker.countObjectName
         visible: picker.showCountLabel

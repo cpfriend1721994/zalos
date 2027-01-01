@@ -25,7 +25,7 @@ Item {
             anchors.centerIn: parent
             text: ZaloClient.settings.defaultReactionEmoji
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontTitleLarge
+            font.pixelSize: Theme.fontHeadline
             renderType: Text.NativeRendering
         }
 

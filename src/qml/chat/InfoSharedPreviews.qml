@@ -23,7 +23,7 @@ ColumnLayout {
         leftInset: Theme.dp6
         rightInset: Theme.dp6
         text: TextUtils.flattenLines(previewRow.title)
-        fontPx: Theme.fontSmall
+        fontPx: Theme.fontCaption
         elideMiddle: !previewRow.elideEnd
         onClicked: previewRow.opened()
     }

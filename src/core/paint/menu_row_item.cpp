@@ -24,11 +24,11 @@ constexpr int kDotSide = 12;
 constexpr int kCaptionDotGap = 8;
 
 QFont labelFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(13, 10));
+    return ScenePaint::textFont(TextRole::Body);
 }
 
 QFont shortcutFont() {
-    return ScenePaint::uiFont(ScenePaint::fontPx(12, 9));
+    return ScenePaint::textFont(TextRole::Caption);
 }
 
 }
@@ -61,7 +61,7 @@ void MenuRowItem::setEntry(const MenuEntry& entry) {
 
 QFont MenuRowItem::captionFont() const {
     const bool caption = m_entry.kind == MenuEntry::Kind::Caption;
-    return ScenePaint::uiFont(caption ? ScenePaint::fontPx(12, 9) : ScenePaint::fontPx(13, 10), QFont::DemiBold);
+    return ScenePaint::textFont(caption ? TextRole::Caption : TextRole::Body, QFont::DemiBold);
 }
 
 MenuRowItem::Access MenuRowItem::access() const {

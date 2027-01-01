@@ -171,7 +171,7 @@ MessageRowItem {
                         elide: Text.ElideNone
                         text: systemLinkMouse.enabled ? msgRow.text : msgRow.linkifiedText
                         textFormat: systemLinkMouse.enabled ? Text.PlainText : Text.StyledText
-                        font.pixelSize: Theme.fontSmall
+                        font.pixelSize: Theme.fontCaption
                         font.underline: systemLinkMouse.enabled && systemLinkMouse.containsMouse
                         color: systemLinkMouse.enabled ? Theme.linkColor : ThemeManager.secondaryTextColor
 
@@ -188,7 +188,7 @@ MessageRowItem {
                         }
                     }
 
-                    ZCaption {
+                    ZHint {
                         opacity: msgRow.hovered ? 1 : 0
                         Layout.fillWidth: true
                         Layout.leftMargin: 40
@@ -216,7 +216,7 @@ MessageRowItem {
                         hoverColor: ThemeManager.hoverColor
                         borderWidth: 1
                         text: "👋 " + I18n.t("Vẫy tay chào", "Wave hello")
-                        fontPx: Theme.fontSmall
+                        fontPx: Theme.fontCaption
                         onClicked: {
                             ZaloClient.sendMessageWithMentions(rowExtra.waveText(), rowExtra.waveMentions());
                             waveButton.waved = true;
@@ -321,7 +321,7 @@ MessageRowItem {
                             anchors.centerIn: stickerPlaceholder
                             spacing: 6
                             ZIcon { anchors.horizontalCenter: stickerFallbackCol.horizontalCenter; name: "sticker"; size: 32; color: ThemeManager.secondaryTextColor }
-                            ZCaption {
+                            ZHint {
                                 anchors.horizontalCenter: stickerFallbackCol.horizontalCenter
                                 text: stickerImage.status === Image.Loading ? I18n.t("Đang tải…", "Loading…")
                                       : stickerImage.status === Image.Error ? I18n.t("Không tải được", "Couldn't load")
@@ -411,7 +411,7 @@ MessageRowItem {
                     wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     text: msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontBodyLarge
+                    font.pixelSize: Theme.fontBody
                     color: ThemeManager.textColor
                     onLinkActivated: function(link: string): void { msgRow.openLink(link); }
                     HoverHandler { cursorShape: longText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
@@ -556,7 +556,7 @@ MessageRowItem {
                                                 onClicked: ZaloClient.openMessageFromSearch(rowExtra.sharedConvId, rowExtra.sharedMsgId)
                                             }
                                         }
-                                        ZCaption {
+                                        ZHint {
                                             width: Math.min(implicitWidth, shareHeader.width - Theme.dp40)
                                             text: I18n.t("Đã chia sẻ từ ", "Shared from ") + rowExtra.sharedConvName
                                             elide: Text.ElideRight
@@ -768,7 +768,7 @@ MessageRowItem {
             wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
             text: msgRow.hasRichMarkup ? (Theme.linkStyle + msgRow.richText) : msgRow.text
             font.family: Theme.fontFamily
-            font.pixelSize: msgRow.jumboEmojiSize > 0 ? msgRow.jumboEmojiSize : Theme.fontBodyLarge
+            font.pixelSize: msgRow.jumboEmojiSize > 0 ? msgRow.jumboEmojiSize : Theme.fontBody
             color: ThemeManager.textColor
             selectionColor: ThemeManager.accentColor
             selectedTextColor: ThemeManager.selectionTextColor

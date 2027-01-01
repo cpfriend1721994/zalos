@@ -56,10 +56,10 @@ Rectangle {
     TextMetrics {
         id: composerHintMetrics
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSubtitle
+        font.pixelSize: Theme.fontBody
         text: ZaloClient.composerSendHint
     }
-    FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontSubtitle }
+    FontMetrics { id: composerMetrics; font.family: Theme.fontFamily; font.pixelSize: Theme.fontBody }
 
     readonly property ChatComposerView suggestSource: ChatComposerView {
         client: ZaloClient
@@ -363,7 +363,6 @@ Rectangle {
                         wrapMode: TextEdit.Wrap
                         color: ThemeManager.textColor
                         font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontSubtitle
                         persistentSelection: true
                         Component.onCompleted: ZaloClient.composer.attach(msgInput.textDocument, msgInput)
                         onCursorRectangleChanged: {
