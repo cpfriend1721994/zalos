@@ -13,7 +13,6 @@
 #include <QDateTime>
 #include <QRegularExpression>
 #include <QSet>
-#include <QSequentialIterable>
 #include <QUrl>
 #include <QtMath>
 #include <algorithm>
@@ -496,11 +495,6 @@ qreal TextUtils::maxModelTextWidth(const QVariant& model, const QString& textRol
     if (unwrapped.canConvert<QVariantList>()) {
         const QVariantList items = unwrapped.toList();
         for (const QVariant& item : items) measureItem(item);
-        return widest;
-    }
-    if (unwrapped.canConvert<QSequentialIterable>()) {
-        const QSequentialIterable seq = unwrapped.value<QSequentialIterable>();
-        for (const QVariant& item : seq) measureItem(item);
         return widest;
     }
     return 0.0;
