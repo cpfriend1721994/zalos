@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.8.4] - 2027-01-01
 
+### Added
+
+- **Resize the Chat List:** drag the edge between the chat list and the chat to make the list wider or narrower; Contacts uses the same width. Zalos remembers it, and a double click on the edge brings back the automatic width.
+
 ### Changed
 
 - **Follows "Reduce Animations":** when animations are turned off in your system settings, Zalos no longer slides, fades or shimmers either, and the mouse wheel scrolls without gliding.

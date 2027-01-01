@@ -101,6 +101,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 - Remove a chat from a label when it is unticked and saved.
 - Apply a confirmed group action to the group it was started from.
 - Reuse video picture memory and refresh the window once when the theme changes.
+- Resize the chat list by dragging its edge and follow the system setting for reduced animations.
 
 * Thu Dec 31 2026 Zalos Team <dev@zalos.local> - 1.8.3-1
 - Keep the chat in place after a call instead of scrolling up and loading older messages.

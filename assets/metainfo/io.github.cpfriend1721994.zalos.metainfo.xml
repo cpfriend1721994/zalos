@@ -46,6 +46,7 @@
         <p>Unticking a chat in a label and saving now removes it from that label.</p>
         <p>Confirming a group action always applies to the group you started from, even if another chat opens meanwhile.</p>
         <p>Videos, video calls, lists and switching between light and dark do less repeated work.</p>
+        <p>The chat list can be resized by dragging its edge, and Zalos stays still when animations are turned off in the system settings.</p>
       </description>
     </release>
     <release version="1.8.3" date="2026-12-31">

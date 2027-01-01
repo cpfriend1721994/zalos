@@ -9,7 +9,6 @@ Rectangle {
 
     readonly property string activeCategory: ZaloClient.contactModel.activeCategory
     readonly property bool compact: width < 620
-    readonly property real listWidth: Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round((Window.window ? Window.window.width : 1000) * 0.34)))
     readonly property bool showSections: root.activeCategory !== "invites" && root.activeCategory !== "deleted"
     property alias invitesTab: invites.current
     ContactPages { id: pages }
@@ -44,14 +43,19 @@ Rectangle {
         Loader {
             active: !root.compact
             visible: active
-            Layout.preferredWidth: root.listWidth
+            Layout.preferredWidth: listEdge.paneWidth
             Layout.minimumWidth: Theme.dp(260)
-            Layout.maximumWidth: Theme.dp(390)
+            Layout.maximumWidth: listEdge.paneWidth
             Layout.fillHeight: true
             sourceComponent: ContactsCategoryPane {
                 compact: false
                 pages: pages
             }
+        }
+
+        ListPaneEdge {
+            id: listEdge
+            visible: !root.compact
         }
 
         Rectangle {

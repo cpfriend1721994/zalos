@@ -95,6 +95,8 @@ class ThemeTokens : public QObject {
     Q_PROPERTY(int dp96 READ dp96 NOTIFY scaleChanged FINAL)
 
 public:
+    static constexpr int kSidebarWidth = 358;
+
     explicit ThemeTokens(QObject* parent = nullptr);
 
     qreal uiScale() const { return m_theme ? m_theme->uiScale() : 1.0; }
@@ -139,7 +141,7 @@ public:
     int fontEmojiStrike() const { return font(36, 12); }
     int motion() const { return m_theme && m_theme->reducedMotion() ? 0 : 1; }
     int railWidth() const { return size(64); }
-    int sidebarWidth() const { return size(358); }
+    int sidebarWidth() const { return size(kSidebarWidth); }
     int menuGap() const { return size(10); }
     int spacingTiny() const { return size(4); }
     int spacingSmall() const { return size(8); }

@@ -297,11 +297,16 @@ Window {
                     onFocusChatRequested: if (chatAreaLoader.item) (chatAreaLoader.item as ChatArea).focusComposer()
                     Layout.preferredWidth: mainWindow.isCompactMode
                                            ? -1
-                                           : Math.max(Theme.dp(260), Math.min(Theme.sidebarWidth, Math.round(mainWindow.width * 0.34)))
+                                           : listEdge.paneWidth
                     Layout.fillWidth: mainWindow.isCompactMode
                     Layout.minimumWidth: mainWindow.isCompactMode ? Theme.dp(200) : Theme.dp(260)
-                    Layout.maximumWidth: mainWindow.isCompactMode ? -1 : Theme.dp(390)
+                    Layout.maximumWidth: mainWindow.isCompactMode ? -1 : listEdge.paneWidth
                     Layout.fillHeight: true
+                }
+
+                ListPaneEdge {
+                    id: listEdge
+                    visible: !mainWindow.isCompactMode
                 }
 
                 Loader {

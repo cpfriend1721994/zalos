@@ -43,6 +43,7 @@ class AppPreferences : public QObject {
     Q_PROPERTY(bool showKikiButton READ showKikiButton WRITE setShowKikiButton NOTIFY showKikiButtonChanged FINAL)
     Q_PROPERTY(QString defaultReaction READ defaultReaction WRITE setDefaultReaction NOTIFY defaultReactionChanged FINAL)
     Q_PROPERTY(int interfaceScale READ interfaceScale WRITE setInterfaceScale NOTIFY interfaceScaleChanged FINAL)
+    Q_PROPERTY(int sidebarWidth READ sidebarWidth WRITE setSidebarWidth NOTIFY sidebarWidthChanged FINAL)
     Q_PROPERTY(bool customWindowFrame READ customWindowFrame WRITE setCustomWindowFrame NOTIFY customWindowFrameChanged FINAL)
     Q_PROPERTY(bool startHiddenInTray READ startHiddenInTray WRITE setStartHiddenInTray NOTIFY startHiddenInTrayChanged FINAL)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY closeToTrayChanged FINAL)
@@ -116,6 +117,8 @@ public:
     void setDefaultReaction(const QString& value);
     int interfaceScale() const { return m_interfaceScale; }
     void setInterfaceScale(int value);
+    int sidebarWidth() const { return m_sidebarWidth; }
+    void setSidebarWidth(int value);
     bool customWindowFrame() const { return m_customWindowFrame; }
     void setCustomWindowFrame(bool value);
     bool startHiddenInTray() const { return m_startHiddenInTray; }
@@ -176,6 +179,7 @@ signals:
     void showKikiButtonChanged();
     void defaultReactionChanged();
     void interfaceScaleChanged();
+    void sidebarWidthChanged();
     void customWindowFrameChanged();
     void startHiddenInTrayChanged();
     void closeToTrayChanged();
@@ -220,6 +224,7 @@ private:
     bool m_showKikiButton{true};
     QString m_defaultReaction{QStringLiteral("like")};
     int m_interfaceScale{100};
+    int m_sidebarWidth{0};
     bool m_customWindowFrame{false};
     bool m_startHiddenInTray{false};
     bool m_closeToTray{true};

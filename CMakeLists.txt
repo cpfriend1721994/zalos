@@ -789,6 +789,8 @@ set(ZALOS_APP_SOURCES
     src/core/paint/welcome_art_item.cpp
     src/core/paint/page_dots_item.h
     src/core/paint/page_dots_item.cpp
+    src/core/paint/pane_splitter_item.h
+    src/core/paint/pane_splitter_item.cpp
     src/core/paint/label_folder_item.h
     src/core/paint/label_folder_item.cpp
     src/core/paint/centered_flow_item.h
@@ -1139,6 +1141,7 @@ qt_add_qml_module(zalos_app
         src/qml/common/ZDialog.qml
         src/qml/common/ZScrollView.qml
         src/qml/common/ZBusyIndicator.qml
+        src/qml/common/ListPaneEdge.qml
         src/qml/common/ZSideWheel.qml
         src/qml/common/ZSkeletonRows.qml
         src/qml/common/ZSlider.qml

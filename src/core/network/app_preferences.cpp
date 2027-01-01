@@ -119,6 +119,7 @@ void AppPreferences::load() {
     const QString reaction = settings.value(QLatin1String("settings/defaultReaction")).toString();
     m_defaultReaction = isReactionKey(reaction) ? reaction : QStringLiteral("like");
     m_interfaceScale = normalizeInterfaceScale(settings.value(QLatin1String("appearance/interfaceScale"), 100).toInt());
+    m_sidebarWidth = qMax(0, settings.value(QLatin1String("appearance/sidebarWidth"), 0).toInt());
     m_customWindowFrame = Platform::WindowFrame::customFrameEnabled();
     m_startupCustomWindowFrame = m_customWindowFrame;
 }
@@ -373,6 +374,10 @@ int AppPreferences::stepInterfaceScale(int delta) {
 int AppPreferences::resetInterfaceScale() {
     setInterfaceScale(100);
     return m_interfaceScale;
+}
+
+void AppPreferences::setSidebarWidth(int value) {
+    assign(m_sidebarWidth, qMax(0, value), "appearance/sidebarWidth", &AppPreferences::sidebarWidthChanged);
 }
 
 void AppPreferences::setCustomWindowFrame(bool value) {

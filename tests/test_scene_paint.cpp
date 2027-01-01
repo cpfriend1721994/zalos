@@ -12,6 +12,7 @@
 #include <QSGNode>
 #include <QSGRendererInterface>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -23,6 +24,7 @@
 
 #include "core/paint/avatar_item.h"
 #include "core/paint/emoji_row_item.h"
+#include "core/paint/pane_splitter_item.h"
 #include "core/paint/person_row_item.h"
 #include "core/paint/scene_paint.h"
 #include "core/platform/avatar_image_provider.h"
@@ -455,6 +457,49 @@ private slots:
         QVERIFY(ScenePaint::iconImage(QStringLiteral("close"), Qt::red, true, 20).cacheKey() != icon.cacheKey());
         QVERIFY(ScenePaint::iconImage(QStringLiteral("check"), ink, true, 20).cacheKey() != icon.cacheKey());
         QVERIFY(ScenePaint::iconImage(QStringLiteral("close"), ink, true, 21).cacheKey() != icon.cacheKey());
+    }
+
+    void testPaneSplitterDragsAndResets() {
+        ThemeManager theme;
+        QQuickWindow win;
+        win.resize(1040, 400);
+        PaneSplitterItem grip;
+        grip.setParentItem(win.contentItem());
+        grip.setSize(QSizeF(8.0, 400.0));
+        grip.setX(354.0);
+        win.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&win));
+        QCOMPARE(grip.paneWidth(), 354.0);
+        QSignalSpy resized(&grip, &PaneSplitterItem::resized);
+
+        QTest::mouseClick(&win, Qt::LeftButton, Qt::NoModifier, QPoint(357, 200));
+        QCOMPARE(resized.count(), 0);
+
+        QTest::mousePress(&win, Qt::LeftButton, Qt::NoModifier, QPoint(357, 200), 700);
+        QTest::mouseMove(&win, QPoint(417, 200));
+        QCOMPARE(grip.paneWidth(), 414.0);
+        QTest::mouseMove(&win, QPoint(900, 200));
+        QCOMPARE(grip.paneWidth(), 520.0);
+        QTest::mouseMove(&win, QPoint(20, 200));
+        QCOMPARE(grip.paneWidth(), 260.0);
+        QTest::mouseMove(&win, QPoint(417, 200));
+        QCOMPARE(resized.count(), 0);
+        QTest::mouseRelease(&win, Qt::LeftButton, Qt::NoModifier, QPoint(417, 200));
+        QCOMPARE(resized.count(), 1);
+        QCOMPARE(resized.takeFirst().at(0).toInt(), 414);
+
+        grip.setChosen(500);
+        QCOMPARE(grip.paneWidth(), 500.0);
+        win.resize(800, 400);
+        QTRY_COMPARE(grip.paneWidth(), 376.0);
+        win.resize(1040, 400);
+        QTRY_COMPARE(grip.paneWidth(), 500.0);
+
+        QTest::mouseDClick(&win, Qt::LeftButton, Qt::NoModifier, QPoint(357, 200));
+        QVERIFY(!resized.isEmpty());
+        QCOMPARE(resized.takeLast().at(0).toInt(), 0);
+        grip.setChosen(0);
+        QCOMPARE(grip.paneWidth(), 354.0);
     }
 
     void testDotCacheRespectsKiBBudget() {
